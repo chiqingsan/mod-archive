@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Title" xml:space="preserve"><value>Dave QoL Pack</value></data>
+  <data name="TabFishing" xml:space="preserve"><value>Fishing stars</value></data>
+  <data name="TabGear" xml:space="preserve"><value>Gear &amp; pickup</value></data>
+  <data name="TabHealth" xml:space="preserve"><value>Health bars</value></data>
+  <data name="TabRestaurant" xml:space="preserve"><value>Restaurant</value></data>
+  <data name="TabControls" xml:space="preserve"><value>Controls</value></data>
+  <data name="CargoNextDive" xml:space="preserve"><value>Cargo capacity updates on your next dive</value></data>
+  <data name="Close" xml:space="preserve"><value>Close settings</value></data>
+  <data name="RestoreDefaults" xml:space="preserve"><value>Restore defaults</value></data>
+  <data name="DefaultsRestored" xml:space="preserve"><value>Default settings restored</value></data>
+  <data name="Fishing" xml:space="preserve"><value>Fishing quality</value></data>
+  <data name="CatchProgress" xml:space="preserve"><value>Show catch progress</value></data>
+  <data name="PlusOneAt" xml:space="preserve"><value>Captures for +1 star</value></data>
+  <data name="MaxStarsAt" xml:space="preserve"><value>Captures for 3 stars</value></data>
+  <data name="Cargo" xml:space="preserve"><value>Cargo capacity</value></data>
+  <data name="CargoPerDive" xml:space="preserve"><value>Gain per successful dive</value></data>
+  <data name="CargoLimit" xml:space="preserve"><value>Capacity limit</value></data>
+  <data name="AutoPickup" xml:space="preserve"><value>Auto pickup</value></data>
+  <data name="PickupRadius" xml:space="preserve"><value>Pickup radius</value></data>
+  <data name="HealthBars" xml:space="preserve"><value>Fish health bars</value></data>
+  <data name="HealthRange" xml:space="preserve"><value>Display range</value></data>
+  <data name="HealthDuration" xml:space="preserve"><value>Display time</value></data>
+  <data name="HealthLimit" xml:space="preserve"><value>Max visible bars</value></data>
+  <data name="RecipeUpgrade" xml:space="preserve"><value>Quick recipe upgrade</value></data>
+  <data name="AutoSupply" xml:space="preserve"><value>Quick auto-supply</value></data>
+  <data name="ShortcutToggle" xml:space="preserve"><value>Open or close settings</value></data>
+  <data name="ShortcutEdit" xml:space="preserve"><value>Change shortcut</value></data>
+  <data name="ShortcutCapture" xml:space="preserve"><value>Press a key or Esc to cancel</value></data>
+  <data name="On" xml:space="preserve"><value>ON</value></data>
+  <data name="Off" xml:space="preserve"><value>OFF</value></data>
+  <data name="Kilograms" xml:space="preserve"><value>{0:0.#} kg</value></data>
+  <data name="Seconds" xml:space="preserve"><value>{0:0.#} s</value></data>
+  <data name="Percent" xml:space="preserve"><value>{0:0}%</value></data>
+  <data name="HelpGameUnits" xml:space="preserve"><value>Game units</value></data>
+  <data name="HelpHealthDuration" xml:space="preserve"><value>Seconds after damage</value></data>
+  <data name="HelpHealthLimit" xml:space="preserve"><value>Maximum visible bars</value></data>
+  <data name="HelpPlusOne" xml:space="preserve"><value>Prior captures before a star bonus</value></data>
+  <data name="HelpMaxStars" xml:space="preserve"><value>Prior captures before a fixed three-star result</value></data>
+  <data name="HelpCargoGain" xml:space="preserve"><value>Extra kilograms per successful dive</value></data>
+  <data name="HelpCargoLimit" xml:space="preserve"><value>Caps future growth as a percent of native capacity</value></data>
+  <data name="RestaurantWorkflow" xml:space="preserve"><value>Open the sushi bar menu to use these actions</value></data>
+  <data name="EnableAutoSupply" xml:space="preserve"><value>Enable auto-supply</value></data>
+  <data name="OpenRestaurantMenu" xml:space="preserve"><value>Open the sushi bar menu first</value></data>
+  <data name="SupplyNoChange" xml:space="preserve"><value>No eligible dishes changed</value></data>
+  <data name="SupplyChanged" xml:space="preserve"><value>Auto-supply enabled for {0} dish(es)</value></data>
+  <data name="CloseRestaurantPopup" xml:space="preserve"><value>Close the open restaurant popup first</value></data>
+  <data name="ActionFailed" xml:space="preserve"><value>Action incomplete · See the mod log</value></data>
+  <data name="AutoSupplyButton" xml:space="preserve"><value>Auto supply</value></data>
+  <data name="UpgradeAllButton" xml:space="preserve"><value>Upgrade all</value></data>
+  <data name="UpgradeAllDone" xml:space="preserve"><value>Upgraded {0} dishes by {1} levels in total</value></data>
+  <data name="UpgradeAllStopped" xml:space="preserve"><value>Upgrade stopped after {0} dishes gained {1} levels in total</value></data>
+  <data name="FishNoticeMain" xml:space="preserve"><value>{0}  {1}/{2}</value></data>
+  <data name="FishNoticePlusOne" xml:space="preserve"><value>Next catch: +1 star (max 3★)</value></data>
+  <data name="FishNoticeThree" xml:space="preserve"><value>Next catch: fixed 3 stars</value></data>
+  <data name="UpgradeUnavailable" xml:space="preserve"><value>Dish upgrades are currently unavailable</value></data>
+  <data name="ProgressSaveFailed" xml:space="preserve"><value>Could not write mod progress · Will retry on the next save</value></data>
+  <data name="UpgradeAllRunning" xml:space="preserve"><value>Upgrading dishes…</value></data>
+  <data name="UpgradeAllNone" xml:space="preserve"><value>No dishes can be upgraded with the available ingredients</value></data>
+  <data name="FeaturesUnavailable" xml:space="preserve"><value>Some mod features failed to load · See the mod log</value></data>
+  <data name="HealthRefreshFps" xml:space="preserve"><value>Refresh rate (FPS)</value></data>
+</root>

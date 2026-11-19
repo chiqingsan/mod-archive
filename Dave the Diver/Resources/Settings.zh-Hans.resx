@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Title" xml:space="preserve"><value>戴夫便利功能包</value></data>
+  <data name="TabFishing" xml:space="preserve"><value>捕鱼升星</value></data>
+  <data name="TabGear" xml:space="preserve"><value>装备与拾取</value></data>
+  <data name="TabHealth" xml:space="preserve"><value>鱼类血条</value></data>
+  <data name="TabRestaurant" xml:space="preserve"><value>餐厅</value></data>
+  <data name="TabControls" xml:space="preserve"><value>快捷键</value></data>
+  <data name="CargoNextDive" xml:space="preserve"><value>承重加成将在下次潜水时生效</value></data>
+  <data name="Close" xml:space="preserve"><value>关闭设置</value></data>
+  <data name="RestoreDefaults" xml:space="preserve"><value>恢复默认配置</value></data>
+  <data name="DefaultsRestored" xml:space="preserve"><value>已恢复默认配置</value></data>
+  <data name="Fishing" xml:space="preserve"><value>捕鱼升星</value></data>
+  <data name="CatchProgress" xml:space="preserve"><value>显示捕捉进度</value></data>
+  <data name="PlusOneAt" xml:space="preserve"><value>加一星所需次数</value></data>
+  <data name="MaxStarsAt" xml:space="preserve"><value>固定三星所需次数</value></data>
+  <data name="Cargo" xml:space="preserve"><value>承重优化</value></data>
+  <data name="CargoPerDive" xml:space="preserve"><value>每次成功结算增加</value></data>
+  <data name="CargoLimit" xml:space="preserve"><value>承重成长上限</value></data>
+  <data name="AutoPickup" xml:space="preserve"><value>自动拾取</value></data>
+  <data name="PickupRadius" xml:space="preserve"><value>拾取距离</value></data>
+  <data name="HealthBars" xml:space="preserve"><value>鱼类血条</value></data>
+  <data name="HealthRange" xml:space="preserve"><value>显示距离</value></data>
+  <data name="HealthDuration" xml:space="preserve"><value>显示时长</value></data>
+  <data name="HealthLimit" xml:space="preserve"><value>最多显示条数</value></data>
+  <data name="RecipeUpgrade" xml:space="preserve"><value>一键强化料理</value></data>
+  <data name="AutoSupply" xml:space="preserve"><value>一键自动供应</value></data>
+  <data name="ShortcutToggle" xml:space="preserve"><value>打开或关闭设置</value></data>
+  <data name="ShortcutEdit" xml:space="preserve"><value>修改快捷键</value></data>
+  <data name="ShortcutCapture" xml:space="preserve"><value>按下新快捷键，Esc 取消</value></data>
+  <data name="On" xml:space="preserve"><value>开</value></data>
+  <data name="Off" xml:space="preserve"><value>关</value></data>
+  <data name="Kilograms" xml:space="preserve"><value>{0:0.#} kg</value></data>
+  <data name="Seconds" xml:space="preserve"><value>{0:0.#} 秒</value></data>
+  <data name="Percent" xml:space="preserve"><value>{0:0}%</value></data>
+  <data name="HelpGameUnits" xml:space="preserve"><value>游戏距离单位</value></data>
+  <data name="HelpHealthDuration" xml:space="preserve"><value>受伤后血条显示的秒数</value></data>
+  <data name="HelpHealthLimit" xml:space="preserve"><value>同时可见的血条上限</value></data>
+  <data name="HelpPlusOne" xml:space="preserve"><value>升一星前需成功捕捉的次数</value></data>
+  <data name="HelpMaxStars" xml:space="preserve"><value>固定三星前需成功捕捉的次数</value></data>
+  <data name="HelpCargoGain" xml:space="preserve"><value>每次成功结算额外增加的承重（kg）</value></data>
+  <data name="HelpCargoLimit" xml:space="preserve"><value>以原生承重的百分比限制后续成长</value></data>
+  <data name="RestaurantWorkflow" xml:space="preserve"><value>打开寿司店菜单后使用下方按钮</value></data>
+  <data name="EnableAutoSupply" xml:space="preserve"><value>开启自动供应</value></data>
+  <data name="OpenRestaurantMenu" xml:space="preserve"><value>请先打开寿司店菜单</value></data>
+  <data name="SupplyNoChange" xml:space="preserve"><value>没有可开启自动供应的菜品</value></data>
+  <data name="SupplyChanged" xml:space="preserve"><value>已为 {0} 道菜品开启自动供应</value></data>
+  <data name="CloseRestaurantPopup" xml:space="preserve"><value>请先关闭当前餐厅弹窗</value></data>
+  <data name="ActionFailed" xml:space="preserve"><value>操作未完成，详见模组日志</value></data>
+  <data name="AutoSupplyButton" xml:space="preserve"><value>自动供应</value></data>
+  <data name="UpgradeAllButton" xml:space="preserve"><value>一键强化</value></data>
+  <data name="UpgradeAllDone" xml:space="preserve"><value>已升级 {0} 道料理，共提升 {1} 级</value></data>
+  <data name="UpgradeAllStopped" xml:space="preserve"><value>升级已中止，{0} 道料理共提升 {1} 级</value></data>
+  <data name="FishNoticeMain" xml:space="preserve"><value>{0}  {1}/{2}</value></data>
+  <data name="FishNoticePlusOne" xml:space="preserve"><value>下次捕捉 +1★（最多 3★）</value></data>
+  <data name="FishNoticeThree" xml:space="preserve"><value>下次捕捉固定 3★</value></data>
+  <data name="UpgradeUnavailable" xml:space="preserve"><value>当前无法升级料理</value></data>
+  <data name="ProgressSaveFailed" xml:space="preserve"><value>模组进度写入失败，将在下次保存时重试</value></data>
+  <data name="UpgradeAllRunning" xml:space="preserve"><value>正在升级料理…</value></data>
+  <data name="UpgradeAllNone" xml:space="preserve"><value>没有可升级且食材足够的料理</value></data>
+  <data name="FeaturesUnavailable" xml:space="preserve"><value>部分模组功能未能载入，详见模组日志</value></data>
+  <data name="HealthRefreshFps" xml:space="preserve"><value>刷新率（FPS）</value></data>
+</root>

@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <Version>0.3.33</Version>
+    <NeutralLanguage>en</NeutralLanguage>
+    <DaveGameDir Condition="'$(DaveGameDir)' == ''">D:/app/steam/steamapps/common/Dave the Diver</DaveGameDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(DaveGameDir)/BepInEx/core/0Harmony.dll;$(DaveGameDir)/BepInEx/core/BepInEx.Core.dll;$(DaveGameDir)/BepInEx/core/BepInEx.Unity.IL2CPP.dll;$(DaveGameDir)/BepInEx/core/Il2CppInterop.Runtime.dll">
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="$(DaveGameDir)/BepInEx/interop/Assembly-CSharp.dll;$(DaveGameDir)/BepInEx/interop/Il2Cppmscorlib.dll;$(DaveGameDir)/BepInEx/interop/UnityEngine.CoreModule.dll;$(DaveGameDir)/BepInEx/interop/UnityEngine.IMGUIModule.dll;$(DaveGameDir)/BepInEx/interop/UnityEngine.InputLegacyModule.dll;$(DaveGameDir)/BepInEx/interop/UnityEngine.Physics2DModule.dll;$(DaveGameDir)/BepInEx/interop/UnityEngine.TextRenderingModule.dll;$(DaveGameDir)/BepInEx/interop/UnityEngine.UI.dll;$(DaveGameDir)/BepInEx/interop/Unity.TextMeshPro.dll;$(DaveGameDir)/BepInEx/interop/UniRx.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
