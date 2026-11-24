@@ -33,8 +33,19 @@
 **/il2cppdumper/il2cpp.h
 
 # Local decompile/analysis caches and research scratch dirs
-/.tmp-*/
+/.tmp-*
+*.tmp
 /Probably Stolen/*-decompiled-*/
+/Probably Stolen/decompiled/
+/Probably Stolen/ModCapability.current.cs/
+/Probably Stolen/ModScanner.current.cs/
+/Escape from Duckov/decompiled/
+/觅长生/decomp/
+/觅长生/decomp-mod/
+/world apart/il2cppdumper/dump.cs
+/world apart/il2cppdumper/stringliteral.json
+/world apart/scan_textassets.jsonl
+/world apart/scan_errors.txt
 /Probably Stolen/inspection-temp/
 /Probably Stolen/water-research/
 /Probably Stolen/brewing-research/
@@ -47,6 +58,8 @@
 # Local deployment backups made before overwriting game mod files
 **/deploy-backups/
 **/deployment-backups/
+/Dave-the-Diver-source-backups/
+/Probably Stolen/WaterTankLevel/artwork-backups/
 **/*.dll.bak
 **/*.bak.png
 

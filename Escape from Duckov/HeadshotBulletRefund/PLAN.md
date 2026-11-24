@@ -5,7 +5,7 @@
 > 追加需求（来自后续提问）：这些数值要能**通过 mod 菜单之类的框架在游戏内配置**（见 §7）。
 >
 > 目标游戏：逃离鸭科夫 / Escape from Duckov（Unity, Mono）。安装目录 `d:\app\steam\steamapps\common\Escape from Duckov`。
-> 全部结论来自对 `Duckov_Data\Managed\TeamSoda.Duckov.Core.dll`、`ItemStatsSystem.dll` 的反编译（反编译工作副本在 `D:\code\mod\Escape from Duckov\decompiled\`，类型清单在 `type-lists\`）。
+> 全部结论来自对 `Duckov_Data\Managed\TeamSoda.Duckov.Core.dll`、`ItemStatsSystem.dll` 的反编译。工作快照见 Git 提交 `833a191` 中的 `Escape from Duckov/decompiled/`，类型清单见 [type-lists](../type-lists/)。
 
 ---
 

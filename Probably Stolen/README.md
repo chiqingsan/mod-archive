@@ -1,40 +1,44 @@
-# Probably Stolen Demo Mod 工作区
+# 深空当铺（Probably Stolen）模组
 
-本仓库存放针对 **Probably Stolen Demo**（Questing Goose Studio，IL2CPP + MelonLoader）的 Mod 源码、发布包和开发文档。
-
-> 游戏不是官方 Mod 平台，所有 API 均来自反编译与实机验证，游戏更新后签名和行为都可能失效。任何改动前先读 [`docs/`](docs/README.md)。
+这里收录正式版内置 ModLoader 项目、Demo 时期的 MelonLoader 项目和开发文档。各项目使用的游戏版本和 API 以对应项目文件为准。
 
 ## 快速入口
 
 - **开发文档库**：[docs/README.md](docs/README.md) —— 环境、生命周期、UI/物品/交易 API、验证配方，以及 API 签名快照。
 - **签名快照**：[docs/api-snapshot-2026-09-22.txt](docs/api-snapshot-2026-09-22.txt)（对应游戏 0.46D / `Assembly-CSharp` SHA-256 `C1A0CA0F…`）。
-- **发布前检查清单**：[docs/06-recipes-and-verification.md](docs/06-recipes-and-verification.md)。
+- **验证清单**：[docs/06-recipes-and-verification.md](docs/06-recipes-and-verification.md)。
+- **创意工坊文案、配置与发布记录**：[WorkshopUpload/README.md](WorkshopUpload/README.md)。
 
 ## 目录结构
 
 正式版使用游戏内置 ModLoader。以下为本地正式版源码项目：
 
 - [更好的水商操作体验（AquaSense）](AquaSense-Final/README.md)
+- [标签机批量打标签（BatchLabel）](BatchLabel-Final/README.md)
+- [按键拖拽多选框（BatchSelect）](BatchSelect-Final/README.md)
+- [极速读档（FastLoad）](FastLoad/)
 - [回来吧，水商！](WaterMerchant-Demo/README.md)
 - [伪人数量保持](AugPresenceGuard-Final/README.md)
 - [CustomerCreditBoost](CustomerCreditBoost-Final/README.md)
 - [QuickCounter](QuickCounter-Final/README.md)
 - [QuickSell](QuickSell/README.md)
 - [更好的库存排序](SmartInventoryArrange-Final/README.md)
+- [地下交易材料单](UndergroundExchangeAssistant/README.md)
+- [水箱液位显示](WaterTankLevel/README.md)
 
 各项目的清单与说明记载对应版本；本地源码可能包含尚未部署或尚未完成实机验证的更新。
 
 | 目录 | 说明 |
 | --- | --- |
-| [`docs/`](docs/README.md) | 跨 Mod 通用的开发资料库（01~07 主文档 + API 快照），是本仓库的唯一权威文档源。 |
-| [`QuickCounter/`](QuickCounter/README.md) | **QuickCounter** 源码与发布包，可配置柜台快捷键 Mod（当前 v1.2.0）。 |
+| [`docs/`](docs/README.md) | 通用开发资料，含 API 签名快照。 |
+| [`QuickCounter/`](QuickCounter/README.md) | Demo 版柜台快捷键项目与发布记录。 |
 | [`BlackMarketRescue/`](BlackMarketRescue/README.md) | **BlackMarketRescue** 源码，黑市交换后自动把垃圾桶物品搬回柜台。 |
-| [`AquaSense/`](AquaSense/AquaSense.cs) | **AquaSense** 源码工程（当前 v1.1.2，发布包见 [`release/`](release/)）。 |
-| [`release/`](release/) | 发布包归档：AquaSense 1.0.0 / 1.0.1 / 1.0.2 / 1.1.0、BlackMarketRescue 1.0.0 / 1.0.1（含 zip）。 |
-| [`decompiled/`](decompiled/) | 其他 Mod 的反编译参考工程：AutoBatterySwap、AutoStorage、FutureTech、WaterTower、XIAOWOTradePerks。 |
-| [`tools/`](tools/) | 辅助工具（`ilspycmd` 反编译 CLI）。 |
+| [`AquaSense/`](AquaSense/AquaSense.cs) | Demo 版 AquaSense 源码。 |
+| [`release/`](release/) | Demo 版 AquaSense 和 BlackMarketRescue 的历史发布资料。 |
 
-## 环境基线
+正式版项目可从各 `.csproj` 查看依赖与游戏安装路径参数。历史反编译参考快照的查阅方式见[仓库 README](../README.md#工作区文件)。
+
+## Demo 历史环境
 
 ```text
 Game:       Probably Stolen Demo 0.46D
@@ -46,7 +50,7 @@ Snapshot:   2026-09-22
 游戏路径:   D:\app\steam\steamapps\common\Probably Stolen Demo
 ```
 
-## 新增或更新 Mod 的推荐流程
+## Demo 项目验证流程
 
 1. 复制一个最小 Mod 项目，先只验证 `OnInitializeMelon()` 和日志输出。
 2. 用 [docs/06](docs/06-recipes-and-verification.md) 中的 Cecil 脚本确认当前程序集签名。

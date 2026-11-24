@@ -4,7 +4,7 @@
 
 ## 原理
 
-反编译分析（见 `../decompiled/Game/`）表明卡顿来自拖拽悬停期间游戏每帧重新执行
+反编译分析（参考快照见 Git 提交 `833a191` 中的 `Probably Stolen/decompiled/Game/`）表明卡顿来自拖拽悬停期间游戏每帧重新执行
 `ItemMouseDragHandler.RefreshDragHighlight()` → `TryInventorySlot` → `CheckShapePlacement`
 的穷举式放置检测：容器越满越慢，而"放不下"恰好是穷举的最坏情况，且没有任何缓存。
 

@@ -80,7 +80,7 @@ C:\Users\chiqingsan\AppData\LocalLow\Nuverse\WorldApart\Mods\local_infinite_need
 ### 配置表总集
 - bundle `b584dd66ff433fa742dc6829f2368641.bundle` = 配置表总集: 506 个 TextAsset = **259 张表 × (明文 JSON + 二进制打包) 两份**。
 - 表 JSON 顶层是**数组**；表资源名全小写（如 `tbminigamemedical`），表内字段 snake_case（部分表 camelCase 如 `costStamina`，与打表工具有关）。
-- 本工作区已落盘: `tables_dump/`（259 张明文表）、`scan_textassets.jsonl`（全部 1451 条 TextAsset 索引）。
+- 当时生成了 `tables_dump/`（259 张明文表）和 `scan_textassets.jsonl`（全部 1451 条 TextAsset 索引）。索引快照见 Git 提交 `833a191`。
 
 ---
 
@@ -211,9 +211,9 @@ C:\Users\chiqingsan\AppData\LocalLow\Nuverse\WorldApart\Mods\local_infinite_need
 | `infinite_needle/` | mod 开发副本（与部署一致） |
 | `tables_dump/` | 259 张原版配置表明文 JSON |
 | `tbminigamemedical.json` | 医术关卡表原版副本（25166 字节） |
-| `scan_textassets.jsonl` / `scan_errors.txt` | 1387 bundle 的 TextAsset 全量索引 / 错误（空） |
+| `scan_textassets.jsonl` / `scan_errors.txt` | 1387 bundle 的 TextAsset 全量索引与空错误报告，历史快照见 `833a191` |
 | `string_literals.txt` | metadata 5.4 万条代码字符串字面量 |
-| `il2cppdumper/` | Il2CppDumper 产物: dump.cs / script.json / stringliteral.json / DummyDll |
+| `il2cppdumper/` | 保留工具配置和分析脚本，`dump.cs` 与 `stringliteral.json` 的历史快照见 `833a191` |
 | `disasm_report.txt` | 关键方法反汇编报告（LoadFromModJson/Synthesize/Read/IsEntryEnabled 等） |
 | `Il2CppDumper.zip` | 工具压缩包 |
 | `NOTES.md` | 本文档 |

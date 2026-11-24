@@ -12,7 +12,7 @@
 >
 > 目标游戏：逃离鸭科夫 / Escape from Duckov（Unity 2022.3.62f2, Mono, URP）。
 > 安装目录 `d:\app\steam\steamapps\common\Escape from Duckov`。
-> 全部结论来自反编译源码（`D:\code\mod\Escape from Duckov\decompiled\`）、游戏发行资产（`Duckov_Data\`）与自制 mod 模板（`HeadshotBulletRefund\`）的实测；证据一律标注 `文件:行号`。
+> 全部结论来自反编译源码、游戏发行资产（`Duckov_Data\`）与自制 mod 模板（`HeadshotBulletRefund\`）的实测。反编译快照见 Git 提交 `833a191` 中的 `Escape from Duckov/decompiled/`，证据标注为 `文件:行号`。
 
 ---
 
