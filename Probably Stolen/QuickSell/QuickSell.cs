@@ -15,7 +15,7 @@ public sealed partial class QuickSellMod : IMod
 {
     internal static QuickSellMod? Current;
     internal ConfigEntry<string> selections = null!, protection = null!, nameProtection = null!, unprotected = null!, holdKey = null!, panelKey = null!, restockKey = null!;
-    internal ConfigEntry<bool> nested = null!, split = null!, demand = null!, stolen = null!, contraband = null!, learning = null!, keepOne = null!, mainInventory = null!, menuProtection = null!;
+    internal ConfigEntry<bool> nested = null!, split = null!, demand = null!, stolen = null!, contraband = null!, learning = null!, keepOne = null!, mainInventory = null!, menuProtection = null!, verboseLog = null!;
     internal ConfigEntry<string> stolenRule = null!, contrabandRule = null!;
     internal ConfigEntry<string> allowance = null!;
     internal int AllowanceAmount => int.Parse(allowance.Value, System.Globalization.CultureInfo.InvariantCulture);
@@ -49,6 +49,7 @@ public sealed partial class QuickSellMod : IMod
         contrabandRule = config.Define("ContrabandRule", "正常选货", "选货规则", () => "违禁物", new[] { "正常选货", "低优先级", "不自动上货" });
         priority = config.Define("SelectionPriority", "尽量用满预算", "选货规则", () => "选货优先级", new[] { "尽量用满预算", "优先腾空间" });
         allowance = config.Define("OverBudget", "0", "选货规则", () => "允许超预算金额", new[] { "0", "5", "10", "20" }, tooltip: () => "0 表示关闭；超出顾客预算的部分需手动确认抹零。");
+        verboseLog = config.Define("VerboseLog", true, "诊断", () => "详细日志", tooltip: () => "每次上货把顾客兴趣、候选清单与被过滤明细写进 Player.log，便于排查；关掉只保留一行上货诊断。");
         holdKey = config.Define("HoldKey", "N", "高亮物品", () => "按住查看快捷键", tooltip: () => "默认按住 N；也可在交易助手中绑定。");
         demand = config.Define("ShowDemand", true, "高亮物品", () => "顾客需求物品");
         stolen = config.Define("ShowStolen", true, "高亮物品", () => "赃物");

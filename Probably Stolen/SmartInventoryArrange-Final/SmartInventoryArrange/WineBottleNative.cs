@@ -33,6 +33,11 @@ internal static class WineBottleNative
 
 	internal static string FingerprintSuffix(GameItem item)
 	{
-		return JsonSerializer.Serialize(Read(item, ""));
+		WineBottleInfo info = Read(item, "");
+		return StableText.SerializeObject(
+			"StableId", info.StableId,
+			"CurrentName", info.CurrentName,
+			"ContainerState", info.ContainerState,
+			"AgeDays", info.AgeDays);
 	}
 }

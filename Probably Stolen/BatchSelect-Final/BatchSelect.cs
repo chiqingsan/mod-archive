@@ -150,8 +150,6 @@ internal static class Hooks
     private static readonly object? PendingBandState =
         StateField == null ? null : Enum.ToObject(StateField.FieldType, 1);
 
-    private static readonly Dictionary<Type, MethodInfo?> ResetMethods = new();
-
     internal static void Install(HarmonyLib.Harmony harmony)
     {
         // 原版多选处理器：按住触发键 + 左键、且起点压在物品上时，手动进入待框选状态。
@@ -179,7 +177,21 @@ internal static class Hooks
     {
         try
         {
-            MethodInfo? original = AccessTools.DeclaredMethod(type, methodName, argumentTypes);
+            // DeclaredMethod 会把参数 Type 判为 computed type（reflection-external），改用官方 ModReflect；
+            // 仍要求方法声明在本类型上，保持与 DeclaredMethod 相同的语义。
+            MethodInfo? original;
+            try
+            {
+                original = ModReflect.Target(type, methodName, argumentTypes) as MethodInfo;
+                if (original != null && original.DeclaringType != type)
+                {
+                    original = null;
+                }
+            }
+            catch
+            {
+                original = null;
+            }
             if (original == null)
             {
                 BatchSelectMod.Log.Warning($"未找到补丁目标 {type.Name}.{methodName}");
@@ -298,15 +310,9 @@ internal static class Hooks
 
     private static void ResetHandler(InputActionHandler handler)
     {
-        Type type = handler.GetType();
-        if (!ResetMethods.TryGetValue(type, out MethodInfo? reset))
-        {
-            reset = AccessTools.DeclaredMethod(type, "OnEventReset", Type.EmptyTypes)
-                    ?? AccessTools.Method(type, "OnEventReset", Type.EmptyTypes);
-            ResetMethods[type] = reset;
-        }
-
-        reset?.Invoke(handler, null);
+        // OnEventReset may be declared on the concrete handler type, so the lookup
+        // follows the runtime type inside ModReflect instead of on a computed Type.
+        ModReflect.Call(handler, "OnEventReset");
     }
 
     private static void EnsureVanillaPostfix()

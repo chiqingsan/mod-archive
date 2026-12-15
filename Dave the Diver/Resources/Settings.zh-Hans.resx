@@ -22,6 +22,8 @@
   <data name="CargoPerDive" xml:space="preserve"><value>每次成功结算增加</value></data>
   <data name="CargoLimit" xml:space="preserve"><value>承重成长上限</value></data>
   <data name="AutoPickup" xml:space="preserve"><value>自动拾取</value></data>
+  <data name="HarvestBonus" xml:space="preserve"><value>随机增加采集数量</value></data>
+  <data name="InstantCrabTraps" xml:space="preserve"><value>捕蟹笼即时完成</value></data>
   <data name="PickupRadius" xml:space="preserve"><value>拾取距离</value></data>
   <data name="HealthBars" xml:space="preserve"><value>鱼类血条</value></data>
   <data name="HealthRange" xml:space="preserve"><value>显示距离</value></data>
@@ -29,6 +31,7 @@
   <data name="HealthLimit" xml:space="preserve"><value>最多显示条数</value></data>
   <data name="RecipeUpgrade" xml:space="preserve"><value>一键强化料理</value></data>
   <data name="AutoSupply" xml:space="preserve"><value>一键自动供应</value></data>
+  <data name="NoMealTrash" xml:space="preserve"><value>用餐后无需清理</value></data>
   <data name="ShortcutToggle" xml:space="preserve"><value>打开或关闭设置</value></data>
   <data name="ShortcutEdit" xml:space="preserve"><value>修改快捷键</value></data>
   <data name="ShortcutCapture" xml:space="preserve"><value>按下新快捷键，Esc 取消</value></data>
@@ -44,9 +47,9 @@
   <data name="HelpMaxStars" xml:space="preserve"><value>固定三星前需成功捕捉的次数</value></data>
   <data name="HelpCargoGain" xml:space="preserve"><value>每次成功结算额外增加的承重（kg）</value></data>
   <data name="HelpCargoLimit" xml:space="preserve"><value>以原生承重的百分比限制后续成长</value></data>
-  <data name="RestaurantWorkflow" xml:space="preserve"><value>打开寿司店菜单后使用下方按钮</value></data>
+  <data name="RestaurantWorkflow" xml:space="preserve"><value>打开寿司店或丛林餐厅的菜单后使用下方按钮</value></data>
   <data name="EnableAutoSupply" xml:space="preserve"><value>开启自动供应</value></data>
-  <data name="OpenRestaurantMenu" xml:space="preserve"><value>请先打开寿司店菜单</value></data>
+  <data name="OpenRestaurantMenu" xml:space="preserve"><value>请先打开寿司店或丛林餐厅的菜单</value></data>
   <data name="SupplyNoChange" xml:space="preserve"><value>没有可开启自动供应的菜品</value></data>
   <data name="SupplyChanged" xml:space="preserve"><value>已为 {0} 道菜品开启自动供应</value></data>
   <data name="CloseRestaurantPopup" xml:space="preserve"><value>请先关闭当前餐厅弹窗</value></data>
@@ -59,9 +62,34 @@
   <data name="FishNoticePlusOne" xml:space="preserve"><value>下次捕捉 +1★（最多 3★）</value></data>
   <data name="FishNoticeThree" xml:space="preserve"><value>下次捕捉固定 3★</value></data>
   <data name="UpgradeUnavailable" xml:space="preserve"><value>当前无法升级料理</value></data>
-  <data name="ProgressSaveFailed" xml:space="preserve"><value>模组进度写入失败，将在下次保存时重试</value></data>
+  <data name="ProgressSaveFailed" xml:space="preserve"><value>模组进度写入失败，将自动重试</value></data>
   <data name="UpgradeAllRunning" xml:space="preserve"><value>正在升级料理…</value></data>
   <data name="UpgradeAllNone" xml:space="preserve"><value>没有可升级且食材足够的料理</value></data>
   <data name="FeaturesUnavailable" xml:space="preserve"><value>部分模组功能未能载入，详见模组日志</value></data>
   <data name="HealthRefreshFps" xml:space="preserve"><value>刷新率（FPS）</value></data>
+  <data name="TabSwim" xml:space="preserve"><value>游泳</value></data>
+  <data name="SwimEnabled" xml:space="preserve"><value>游泳加速</value></data>
+  <data name="SwimPerDive" xml:space="preserve"><value>每次潜水成长</value></data>
+  <data name="SwimCap" xml:space="preserve"><value>加成上限</value></data>
+  <data name="SwimCurrent" xml:space="preserve"><value>当前加成：{0:0.#}%</value></data>
+  <data name="TabFishSchools" xml:space="preserve"><value>鱼群</value></data>
+  <data name="FishSchoolVariety" xml:space="preserve"><value>多样化鱼群</value></data>
+  <data name="VisitingSchoolChance" xml:space="preserve"><value>异区鱼群概率</value></data>
+  <data name="ExtraSchoolChance" xml:space="preserve"><value>额外本地鱼群概率</value></data>
+  <data name="FishSchoolScope" xml:space="preserve"><value>适用于白天蓝洞浅水和中层。符合条件的生成点每潜只抽签一次。</value></data>
+  <data name="FishSchoolNotice" xml:space="preserve"><value>潜水时显示提示</value></data>
+  <data name="FishSchoolActive" xml:space="preserve"><value>鱼群多样化已生效：本地 +{0}% / 跨层 +{1}%</value></data>
+  <data name="FishSchoolActiveDetail" xml:space="preserve"><value>额外鱼群只使用当前区域已加载的鱼类。</value></data>
+  <data name="AmmoOverflow" xml:space="preserve"><value>弹药箱可超出上限</value></data>
+  <data name="Multiplier" xml:space="preserve"><value>x{0:0.0}</value></data>
+  <data name="TabJungle" xml:space="preserve"><value>丛林</value></data>
+  <data name="JungleTimeExtension" xml:space="preserve"><value>丛林时间延长</value></data>
+  <data name="JungleFilterRecovery" xml:space="preserve"><value>过滤器闲置恢复</value></data>
+  <data name="BeetleBattleHint" xml:space="preserve"><value>甲虫出招提示</value></data>
+  <data name="BeetleEnemyMove" xml:space="preserve"><value>对方出招</value></data>
+  <data name="BeetleCounterMove" xml:space="preserve"><value>推荐应对</value></data>
+  <data name="BeetleDefense" xml:space="preserve"><value>布 (防御)</value></data>
+  <data name="BeetleHornAttack" xml:space="preserve"><value>剪刀 (角攻击)</value></data>
+  <data name="BeetleRush" xml:space="preserve"><value>石头 (冲撞)</value></data>
+  <data name="JungleFilterScope" xml:space="preserve"><value>在清水中待满 2 秒后，每秒恢复耐久上限的 1%。</value></data>
 </root>

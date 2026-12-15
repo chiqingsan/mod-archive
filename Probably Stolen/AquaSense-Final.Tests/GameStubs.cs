@@ -15,7 +15,7 @@ namespace Il2CppInterop.Runtime.InteropTypes
 }
 namespace Il2CppSystem.Collections.Generic { public class List<T> : System.Collections.Generic.List<T> { } }
 namespace UnityEngine {
-public static class Time { public static float unscaledTime; public static int frameCount; }
+public static class Time { public static float unscaledTime; public static double realtimeSinceStartupAsDouble; public static int frameCount; }
 public static class Mathf { public static int CeilToInt(float value) => (int)System.Math.Ceiling(value); }
 public class Object { public static void DontDestroyOnLoad(object o){} public static void Destroy(object o){} public static bool operator ==(Object a,Object b)=>ReferenceEquals(a,b); public static bool operator !=(Object a,Object b)=>!ReferenceEquals(a,b); public override bool Equals(object? o)=>base.Equals(o); public override int GetHashCode()=>base.GetHashCode(); }
 public class Component : Object {
@@ -85,6 +85,7 @@ namespace TMPro
         public bool enableWordWrapping;
         public TextOverflowModes overflowMode;
         public float preferredWidth => PreferredWidthProvider != null ? PreferredWidthProvider(text) : text.Length * 8f;
+        public void GenerateTextMesh() {}
     }
 }
 namespace UnityEngine.UI {
@@ -171,6 +172,9 @@ namespace Il2Cpp
         public List<GraphNodeStorage> children {get;} = new(); public List<GraphNodeStorage> parents => Parent == null ? new() : new(){Parent};
         public GameSlotInventory? FilterSlot;
         public bool AddParent(GraphNodeStorage node)=>true; public bool RemoveParent(GraphNodeStorage node)=>true; public bool IsTag(string name)=>state.IsTag(name); public string GetDisplayName(bool unused)=>string.IsNullOrEmpty(_name)?identifier:_name;
+        public bool MayTargetValue,CanTargetValue; public int TargetCalls; public Action<GameItem,GameItem>? OnTarget;
+        public bool MayTarget(GameItem target)=>MayTargetValue; public bool CanTarget(GameItem target)=>CanTargetValue;
+        public void Target(GameItem target){TargetCalls++;OnTarget?.Invoke(this,target);}
         public bool CheckIsStateValid(GameInventory inv,SlotMarker marker,GridShape shape,TagSystem state)=>!RejectState;
         public void Destroy() {} public void Validate() {}
     }
@@ -268,7 +272,12 @@ namespace Il2Cpp
         public static int WaterPurity = 10000;
         public static string GetLiquidContainerColor(GameItem item)=>"";
         public static void UpdateContainerGoodType(GameItem item) {}
-        public static void TransferLiquid(GameItem a,GameItem b) {}
+        public sealed class AddWaterCall { public GameItem Container=null!; public int Grade,Amount,Low,High; public bool UseRange; }
+        public static List<AddWaterCall> AddWaterCalls = new();
+        public static List<(GameItem Source,GameItem Target)> TransferCalls = new();
+        public static void AddWater(GameItem waterContainer,int grade,int addAmount=-1,bool useRange=false,int lowPara=0,int highPara=1,bool initWaterFeature=true)
+            => AddWaterCalls.Add(new(){Container=waterContainer,Grade=grade,Amount=addAmount,UseRange=useRange,Low=lowPara,High=highPara});
+        public static void TransferLiquid(GameItem a,GameItem b)=>TransferCalls.Add((a,b));
         public static void CreateWaterContainerTooltip(RichTextBuilder b,GameItem i) {} public static int HandleFilter(string id,int amount,GameItem source,GameItem filter)=>amount;
     }
     public static class WaterFeatureHelper
@@ -313,11 +322,36 @@ namespace Il2Cpp
             var filled=Math.Max(1,(int)Math.Round(Math.Clamp(ratio,0f,1f)*length));
             slices.Add(new(){text=new string('█',filled)});return this;
         }
-        public void AddLine(string text,bool ignoreEmpty,RenderHandler.ColorPalette color,bool bold,bool italic,bool underline,bool strikethrough,RenderHandler.ColorPalette background,RenderHandler.ColorPalette uc,RenderHandler.ColorPalette sc)=>slices.Add(new(){text=text + "\n", color=color, backgroundColor=background});
+        public void AddLine(string text,bool ignoreEmpty=false,RenderHandler.ColorPalette color=RenderHandler.ColorPalette.None,bool bold=false,bool italic=false,bool underline=false,bool strikethrough=false,RenderHandler.ColorPalette background=RenderHandler.ColorPalette.None,RenderHandler.ColorPalette uc=RenderHandler.ColorPalette.None,RenderHandler.ColorPalette sc=RenderHandler.ColorPalette.None)=>slices.Add(new(){text=text + "\n", color=color, backgroundColor=background});
+    }
+    public sealed class ItemFeature
+    {
+        public string category = "";
+        public GameItem? Parent;
+        public string Display = "";
+        public bool Discovered, Match;
+        public GameItem? GetParentItem() => Parent;
+        public string GetBaseCurrentDisplay() => Display;
+        public bool IsFeatureDiscovered() => Discovered;
+        public bool IsFeatureMatch() => Match;
+    }
+    public static class LabelerHelper
+    {
+        public static void HandleLine(RichTextBuilder builder, ItemFeature feature) {}
+    }
+    public static class ModReflect
+    {
+        public static System.Reflection.MethodBase Target(Type type,string method,Type[]? signature=null)
+            => (signature == null
+                ? type.GetMethod(method, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static)
+                : type.GetMethod(method, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static, null, signature, null))
+                ?? throw new MissingMethodException(type.Name.ToString() + "." + method);
+        public static object? CallStatic(Type type,string method,params object?[] args)
+            => type.GetMethod(method, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.Invoke(null,args);
     }
     public sealed class RenderHandler
     {
-        public enum ColorPalette {None=-1}
+        public enum ColorPalette {None=-1,White=0xFFFFFF,LightGreen=0x9EFF9E,LightRed=0xFF9E9E}
         public static RenderHandler? current;
         public TreeNodeRender? tempRoot;
         public UnityEngine.GameObject? tempRootObject;

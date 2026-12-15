@@ -1,0 +1,10 @@
+"workshopitem"
+{
+    "appid" "4348910"
+    "publishedfileid" "3829015855"
+    "contentfolder" "D:\\code\\mod\\Probably Stolen\\WorkshopUpload\\AugPresenceGuard-1.0.1-Content"
+    "changenote" "1.0.1：
+- 适配游戏将于 12 月 10 日生效的模组安全规则：移除了模组清单中不再被允许的 reflection-external 能力声明。
+- 本模组的代码并未实际使用相关反射能力，所有功能与行为保持不变。
+- 模组权限声明已清空，不再向玩家请求任何特殊能力。"
+}

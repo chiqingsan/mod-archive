@@ -1,7 +1,12 @@
+using JDLC;
+
 namespace DaveQoLPack;
 
 internal static class AutoSupply
 {
+    // JungleSushiBarMenuManager.CreateEmptySlots assigns consecutive IDs from 4000.
+    private const int FirstJungleMenuSlot = 4000;
+
     internal static string Apply(SettingsText text)
     {
         if (!Plugin.Instance.Options.AutoSupply.Value)
@@ -19,11 +24,14 @@ internal static class AutoSupply
 
     private static string ApplyCore(SettingsText text)
     {
-        var sheet = RestaurantContext.FindOpenMenu(out var owner);
-        if (!sheet || !SushiBarMenuManager.hasInstance || SceneLoader.IsSceneLoading)
+        if (!RestaurantContext.CanUseMenu)
             return text["OpenRestaurantMenu"];
-        var tutorial = TutorialManager.Instance;
-        if (tutorial is not null && tutorial.IsActiveTutorialProceeding)
+        var jungle = RestaurantContext.FindOpenJungleMenu(out _);
+        if (jungle)
+            return ApplyJungle(jungle, text);
+
+        var sheet = RestaurantContext.FindOpenMenu(out var owner);
+        if (!sheet || !SushiBarMenuManager.hasInstance)
             return text["OpenRestaurantMenu"];
         var controller = sheet.recipeController;
         if (controller && (controller.sortingPanel && controller.sortingPanel.gameObject.activeInHierarchy ||
@@ -35,26 +43,91 @@ internal static class AutoSupply
         if (manager is null)
             return text["OpenRestaurantMenu"];
         var place = owner.Place;
-        int changed = 0;
+        var changed = new List<SushibarMenuSlot>();
         var slots = manager.GetMenuSlotEnumerator(place);
         var iterator = slots.Cast<Il2CppSystem.Collections.IEnumerator>();
         try
         {
-            while (iterator.MoveNext())
-                if (Enable(slots.Current, place))
-                    changed++;
+            try
+            {
+                while (iterator.MoveNext())
+                {
+                    var slot = slots.Current;
+                    if (!CanEnable(slot, place))
+                        continue;
+                    changed.Add(slot);
+                    // Preserve the prepared portions and let native Order consume more ingredients.
+                    slot.isAutoCooking = true;
+                    slot.UpdateSaveData();
+                }
+            }
+            finally
+            {
+                slots.Cast<Il2CppSystem.IDisposable>().Dispose();
+            }
+            if (changed.Count == 0)
+                return text["SupplyNoChange"];
+            manager.SaveMenuAll(false);
         }
-        finally
+        catch
         {
-            slots.Cast<Il2CppSystem.IDisposable>().Dispose();
+            foreach (var slot in changed)
+            {
+                slot.isAutoCooking = false;
+                slot.UpdateSaveData();
+            }
+            throw;
         }
 
-        if (changed > 0)
-            Refresh(sheet, controller, manager);
-        return changed == 0 ? text["SupplyNoChange"] : string.Format(text.Culture, text["SupplyChanged"], changed);
+        Refresh(sheet, controller);
+        return string.Format(text.Culture, text["SupplyChanged"], changed.Count);
     }
 
-    private static bool Enable(SushibarMenuSlot slot, SushiBar.Place place)
+    private static string ApplyJungle(JungleSushiBarRecipeScrollerSheet sheet, SettingsText text)
+    {
+        if (RestaurantContext.HasJunglePopup(sheet))
+            return text["CloseRestaurantPopup"];
+
+        var manager = JungleSushiBarMenuManager.Instance;
+        var recipes = JungleCookingStudyManager.Instance;
+        int changed = 0;
+        int slotCount = manager.menu.Count;
+        for (int index = 0; index < slotCount; index++)
+        {
+            // The boxed IL2CPP enumerator from GetEnumerator crashes when the managed wrapper reads Current.
+            var slot = manager.GetMenuSlot(FirstJungleMenuSlot + index);
+            if (slot is null || !slot.isUnlock || slot.recipeID <= 0 || slot.isAutoCooking ||
+                slot.Recipe is not { CanUseInJungle: true, IsNotSystemRecipe: true } ||
+                !recipes.IsLearned(slot.recipeID))
+                continue;
+
+            // The native toggle prepares the first portion if the dish has run out.
+            slot.isAutoCooking = true;
+            if (slot.nowPlateCount == 0)
+            {
+                if (!manager.AddMenu(slot.slotID, slot.recipeID, out _, 1))
+                {
+                    slot.isAutoCooking = false;
+                    continue;
+                }
+            }
+            else
+                DREventTriggerManager.JungleMenuEventTrigger(JungleMenuEvent.Type.AutoCooking, slot);
+
+            slot.UpdateSaveData();
+            var data = sheet.recipeController.FindMenuRecipeDataAtMenuSlotID(slot.slotID);
+            if (data is not null)
+                data.isAutoCooking = true;
+            changed++;
+        }
+        if (changed == 0)
+            return text["SupplyNoChange"];
+        sheet.MenuController.RefreshUI();
+        sheet.recipeController.RefreshActiveCellViews();
+        return string.Format(text.Culture, text["SupplyChanged"], changed);
+    }
+
+    private static bool CanEnable(SushibarMenuSlot slot, SushiBar.Place place)
     {
         if (slot is null || slot.slotID == SushiBarMenuManager.k_SystemMenuSlotID ||
             slot.placeTag != place || !slot.isUnlock || !slot.IsValidated || slot.isAutoCooking)
@@ -63,22 +136,15 @@ internal static class AutoSupply
         if (recipeId <= 0 || slot.Recipe is null || slot.Recipe.IsNotSystemRecipe != true)
             return false;
         var kitchen = SushiBarKitchen.Instance;
-        if (kitchen is null || !kitchen.IsLearned(recipeId) || kitchen.IsSystemRecipe(recipeId))
-            return false;
-
-        // Preserve the prepared portions and let native Order decide when to consume more ingredients.
-        slot.isAutoCooking = true;
-        slot.UpdateSaveData();
-        return true;
+        return kitchen is not null && kitchen.IsLearned(recipeId) && !kitchen.IsSystemRecipe(recipeId);
     }
 
-    private static void Refresh(RecipeScrollerSheet sheet, RecipeListScroller controller, SushiBarMenuManager manager)
+    private static void Refresh(RecipeScrollerSheet sheet, RecipeListScroller controller)
     {
         // SortItemsKeepForcus throws inside its own predicate right after SaveMenuAll (cell data is
         // rebuilt asynchronously), so only refresh the views and let the native list sort itself.
         try
         {
-            manager.SaveMenuAll(false);
             sheet.RefreshIngredients();
             var menu = sheet.MenuController;
             if (menu)

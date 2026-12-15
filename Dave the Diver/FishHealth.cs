@@ -30,10 +30,10 @@ internal static class FishHealth
 
     internal static void Install(Harmony harmony)
     {
-        harmony.CreateClassProcessor(typeof(TrackDamage)).Patch();
-        harmony.CreateClassProcessor(typeof(TrackHarpoonDamage)).Patch();
         harmony.CreateClassProcessor(typeof(TrackHpChange)).Patch();
         harmony.CreateClassProcessor(typeof(TrackBattleDamage)).Patch();
+        harmony.CreateClassProcessor(typeof(TrackDamage)).Patch();
+        harmony.CreateClassProcessor(typeof(TrackHarpoonDamage)).Patch();
         harmony.CreateClassProcessor(typeof(TrackWeakPointHarpoon)).Patch();
 
     }
@@ -199,6 +199,42 @@ internal static class FishHealth
         GUI.color = prior;
     }
 
+    // HP changes are the final landing point for every damage path (harpoon, gun, weak points).
+    [HarmonyPatch(typeof(FishAISystem), nameof(FishAISystem.SetHP))]
+    private static class TrackHpChange
+    {
+        private static void Prefix(FishAISystem __instance, out float __state) =>
+            __state = Plugin.Instance.Options.HealthBars.Value ? __instance.HP : 0f;
+
+        private static void Postfix(FishAISystem __instance, float __state)
+        {
+            if (__state <= 0f)
+                return;
+            float hp = __instance.HP;
+            if (hp <= 0f || hp >= __state)
+                return;
+            Track(__instance);
+        }
+    }
+
+    // Fighting fish apply damage through OnDamage instead of OnTakeDamage.
+    [HarmonyPatch(typeof(FishAISystem), nameof(FishAISystem.OnDamage))]
+    private static class TrackBattleDamage
+    {
+        private static void Prefix(FishAISystem __instance, out float __state) =>
+            __state = Plugin.Instance.Options.HealthBars.Value ? __instance.HP : 0f;
+
+        private static void Postfix(FishAISystem __instance, float __state)
+        {
+            if (__state <= 0f)
+                return;
+            float hp = __instance.HP;
+            if (hp <= 0f || hp >= __state)
+                return;
+            Track(__instance);
+        }
+    }
+
     [HarmonyPatch(typeof(FishAISystem), nameof(FishAISystem.OnTakeDamage))]
     private static class TrackDamage
     {
@@ -240,47 +276,6 @@ internal static class FishHealth
         }
     }
 
-    // Elemental / damage-over-time effects and some harpoon hits never reach OnTakeDamage; every HP
-    // mutation goes through FishAISystem.SetHP, so this hook catches all of them.
-    [HarmonyPatch(typeof(FishAISystem), nameof(FishAISystem.SetHP))]
-    private static class TrackHpChange
-    {
-        private static void Prefix(FishAISystem __instance, out float __state) =>
-            __state = Plugin.Instance.Options.HealthBars.Value ? __instance.HP : 0f;
-
-        private static void Postfix(FishAISystem __instance, float __state)
-        {
-            if (__state <= 0f)
-                return;
-            float hp = __instance.HP;
-            if (hp >= __state)
-                return;
-
-            if (hp <= 0f)
-                return;
-            Track(__instance);
-        }
-    }
-
-    // Battle / weak-point damage applies through OnDamage instead of OnTakeDamage on fighting fish.
-    [HarmonyPatch(typeof(FishAISystem), nameof(FishAISystem.OnDamage))]
-    private static class TrackBattleDamage
-    {
-        private static void Prefix(FishAISystem __instance, out float __state) =>
-            __state = Plugin.Instance.Options.HealthBars.Value ? __instance.HP : 0f;
-
-        private static void Postfix(FishAISystem __instance, float __state)
-        {
-            if (__state <= 0f)
-                return;
-            float hp = __instance.HP;
-
-            if (hp <= 0f || hp >= __state)
-                return;
-            Track(__instance);
-        }
-    }
-
     // Harpoon hits on weak-point fish use a dedicated notification instead of OnTakeDamage.
     [HarmonyPatch(typeof(FishAISystem), nameof(FishAISystem.SetDamagedByWeakPointHarpoon))]
     private static class TrackWeakPointHarpoon
@@ -301,10 +296,8 @@ internal static class FishHealth
     private static bool IsPlayerOwner(Transform owner)
     {
         var player = InGameManager.TryGetPlayerCharacter;
-        if (!player)
+        if (!player || !owner)
             return false;
-        if (!owner)
-            return true;
         if (owner == player.transform || owner.IsChildOf(player.transform))
             return true;
         // Harpoon projectiles are spawned outside the player hierarchy on some builds.
@@ -312,6 +305,7 @@ internal static class FishHealth
         return name.Contains("Harpoon") || name.Contains("Spear");
     }
 }
+
 
 
 

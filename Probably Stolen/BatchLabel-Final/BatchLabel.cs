@@ -22,13 +22,19 @@ public sealed class BatchLabelMod : IMod
     internal const string DisplayNameText = "修改标签机批量打标签的快捷键";
     internal const string TooltipText =
         "装备标签机后，按住此键在物品上拖出选择框，松开左键后框内同类物品批量复制该物品当前显示的标签。默认 Space";
+    // 记忆数据写进模组配置文件的「未定义键」，因此不会出现在设置窗口里：
+    // ModConfig 的 string 条目一律渲染成可编辑输入框，把内部数据摆出来只会给玩家一个改坏它的机会。
     internal const string MemoryConfigKey = "LabelMemory";
+    internal const string ClearMemoryKey = "ClearLabelMemory";
     internal const string MemorySection = "标签机批量打标签";
 
     internal static ModLog Log = null!;
     internal static ConfigEntry<string>? TriggerKeyConfig;
     internal static KeyCode TriggerKey { get; private set; } = KeyCode.Space;
-    internal static ConfigEntry<string>? MemoryConfig;
+    internal static ConfigEntry<bool>? ClearMemoryConfig;
+
+    private static ModConfig? _config;
+    private static bool _rawValuesMissing;
 
     private HarmonyLib.Harmony? _harmony;
 
@@ -111,17 +117,19 @@ public sealed class BatchLabelMod : IMod
 
     /// <summary>
     /// 标签记忆：玩家给某类物品打过的标签，按物品类型记在模组配置里（跨重启保留）。
-    /// 走 ModConfig 而不是自己写文件，模组才不需要额外申请文件读写权限。
+    /// 走 ModConfig 而不是自己写文件，模组才不需要额外申请文件读写权限；
+    /// 但记忆数据不注册成配置条目 —— ModConfig 会把字符串条目渲染成可编辑输入框，
+    /// 玩家看不懂也改不对。这里直接写进配置文件的未定义键，设置窗口只留一个「清除」开关。
     /// </summary>
     private static void LoadLabelMemory(string modId)
     {
-        var config = ModConfig.For(modId);
-        MemoryConfig = config.Define(MemoryConfigKey, "", MemorySection,
-            () => "已记住的标签（自动保存，请勿手动修改）",
-            null,
-            () => "每类物品上次打上的标签，装备标签机后右键该类物品即可重新贴上去。内容是自动保存的数据，手动修改会导致该项失效。");
+        _config = ModConfig.For(modId);
+        LabelMemory.Load(ReadRawValue(_config, MemoryConfigKey));
 
-        LabelMemory.Load(MemoryConfig.Value);
+        ClearMemoryConfig = _config.Define(ClearMemoryKey, false, MemorySection,
+            () => "清除已记住的标签",
+            () => "勾选后点「应用」，清空已记住的全部标签，然后自动取消勾选。");
+
         if (LabelMemory.RememberedItemCount > 0)
         {
             Log.Log($"标签记忆：已载入 {LabelMemory.RememberedItemCount} 种物品");
@@ -133,23 +141,100 @@ public sealed class BatchLabelMod : IMod
     {
         try
         {
-            if (MemoryConfig == null)
+            if (_config == null)
             {
                 return;
             }
 
-            string blob = LabelMemory.Serialize();
-            if (string.Equals(MemoryConfig.Value, blob, StringComparison.Ordinal))
+            if (!WriteRawValue(_config, MemoryConfigKey, LabelMemory.Serialize()))
             {
-                return;
+                return; // 没有变化，或拿不到配置写入通道
             }
 
-            MemoryConfig.Set(blob);
-            MemoryConfig.Config.Save();
+            _config.Save();
         }
         catch (Exception ex)
         {
             Log.Warning("保存标签记忆失败: " + ex.Message);
+        }
+    }
+
+    /// <summary>玩家在设置窗口勾了「清除已记住的标签」并点了应用：清空记忆、抹掉存档里的数据、把开关复位。</summary>
+    internal static void ApplyClearMemoryRequest(string modId)
+    {
+        try
+        {
+            if (_config == null || ClearMemoryConfig == null)
+            {
+                return;
+            }
+
+            if (!string.Equals(modId, _config.ModId, StringComparison.Ordinal) || !ClearMemoryConfig.Value)
+            {
+                return;
+            }
+
+            LabelMemory.Clear();
+            WriteRawValue(_config, MemoryConfigKey, "");
+            ClearMemoryConfig.Set(false);
+            _config.Save();
+            Log.Log("标签记忆：已清除");
+        }
+        catch (Exception ex)
+        {
+            Log.Warning("清除标签记忆失败: " + ex.Message);
+        }
+    }
+
+    /// <summary>读取配置文件里的原始键值（含未定义条目）。</summary>
+    private static string ReadRawValue(ModConfig config, string key)
+    {
+        Dictionary<string, string>? values = RawValues(config);
+        if (values != null && values.TryGetValue(key, out string? raw))
+        {
+            return raw ?? "";
+        }
+
+        return "";
+    }
+
+    /// <summary>写入配置文件里的原始键值；返回是否真的写入了新值。</summary>
+    private static bool WriteRawValue(ModConfig config, string key, string value)
+    {
+        Dictionary<string, string>? values = RawValues(config);
+        if (values == null)
+        {
+            return false;
+        }
+
+        if (values.TryGetValue(key, out string? existing) && string.Equals(existing, value, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        values[key] = value;
+        return true;
+    }
+
+    /// <summary>
+    /// 配置文件的原始键值表（含未注册成配置条目的键）。没有它就只能把内部数据做成可见条目，
+    /// 而那正是这次要避免的事 —— 所以拿不到时只在日志里说一句「本局有效」。
+    /// </summary>
+    private static Dictionary<string, string>? RawValues(ModConfig config)
+    {
+        try
+        {
+            return ModReflect.Get<Dictionary<string, string>>(config, "rawValues");
+        }
+        catch (Exception ex)
+        {
+            if (!_rawValuesMissing)
+            {
+                _rawValuesMissing = true;
+                Log.Warning("拿不到模组配置的写入通道，标签记忆只在本局有效: " + ex.Message);
+            }
+
+            return null;
         }
     }
 
@@ -230,8 +315,6 @@ internal static class Hooks
     // 用帧号做守卫：即使 OpenUI 的收尾没执行到，守卫也会在下一帧自然过期，不会永久停止记录。
     private static int _labelerUiOpenFrame = -1;
 
-    private static readonly Dictionary<Type, MethodInfo?> ResetMethods = new();
-
     // 按下左键起手框选时，本模组必须跳过 ItemSelectHandler 的点击处理并重置它，
     // 而 ItemSelectHandler.OnEventReset 正好就是「取消装备」。为了不把玩家装备着的标签机弄丢，
     // 这里记下这次接管和当时的装备物品，框选结束后再把标签机装回去。
@@ -289,6 +372,15 @@ internal static class Hooks
             null, nameof(DropdownChangedPostfix));
         Patch(harmony, typeof(LabelerUIManager), "CloseUI", Type.EmptyTypes,
             null, nameof(LabelerClosePostfix));
+
+        // 设置窗口点「应用」后游戏会回调这个钩子：用来处理「清除已记住的标签」。
+        Patch(harmony, typeof(ModHook), "FireOnModConfigApplied", new[] { typeof(string) },
+            null, nameof(ConfigAppliedPostfix));
+    }
+
+    private static void ConfigAppliedPostfix(string modId)
+    {
+        BatchLabelMod.ApplyClearMemoryRequest(modId);
     }
 
     private static bool Patch(HarmonyLib.Harmony harmony, Type type, string methodName, Type[] argumentTypes,
@@ -296,7 +388,21 @@ internal static class Hooks
     {
         try
         {
-            MethodInfo? original = AccessTools.DeclaredMethod(type, methodName, argumentTypes);
+            // DeclaredMethod 会把参数 Type 判为 computed type（reflection-external），改用官方 ModReflect；
+            // 仍要求方法声明在本类型上，保持与 DeclaredMethod 相同的语义。
+            MethodInfo? original;
+            try
+            {
+                original = ModReflect.Target(type, methodName, argumentTypes) as MethodInfo;
+                if (original != null && original.DeclaringType != type)
+                {
+                    original = null;
+                }
+            }
+            catch
+            {
+                original = null;
+            }
             if (original == null)
             {
                 BatchLabelMod.Log.Warning($"未找到补丁目标 {type.Name}.{methodName}");
@@ -542,15 +648,9 @@ internal static class Hooks
 
     private static void ResetHandler(InputActionHandler handler)
     {
-        Type type = handler.GetType();
-        if (!ResetMethods.TryGetValue(type, out MethodInfo? reset))
-        {
-            reset = AccessTools.DeclaredMethod(type, "OnEventReset", Type.EmptyTypes)
-                    ?? AccessTools.Method(type, "OnEventReset", Type.EmptyTypes);
-            ResetMethods[type] = reset;
-        }
-
-        reset?.Invoke(handler, null);
+        // OnEventReset may be declared on the concrete handler type, so the lookup
+        // follows the runtime type inside ModReflect instead of on a computed Type.
+        ModReflect.Call(handler, "OnEventReset");
     }
 
     /// <summary>

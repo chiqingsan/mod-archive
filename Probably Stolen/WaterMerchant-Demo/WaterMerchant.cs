@@ -71,22 +71,20 @@ public sealed class Mod : IMod
         }
     }
 
+    // 用 ModReflect 解析方法：这里拿到的 Type 来自调用方参数，直接交给 AccessTools.Method
+    // 会被模组扫描器判为 reflection-external（2026-12-10 起拒绝加载）。
     private static void PatchPrefix(Harmony harmony, Type type, string methodName, Type[] argumentTypes, Type patchType, string prefixName)
     {
-        var original = AccessTools.Method(type, methodName, argumentTypes)
-            ?? throw new MissingMethodException(type.FullName, methodName);
-        var prefix = AccessTools.Method(patchType, prefixName)
-            ?? throw new MissingMethodException(patchType.FullName, prefixName);
-        harmony.Patch(original, prefix: new HarmonyMethod(prefix));
+        var original = ModReflect.Target(type, methodName, argumentTypes);
+        var prefix = ModReflect.Target(patchType, prefixName);
+        harmony.Patch(original, prefix: new HarmonyMethod((System.Reflection.MethodInfo)prefix));
     }
 
     private static void PatchPostfix(Harmony harmony, Type type, string methodName, Type[] argumentTypes, Type patchType, string postfixName)
     {
-        var original = AccessTools.Method(type, methodName, argumentTypes)
-            ?? throw new MissingMethodException(type.FullName, methodName);
-        var postfix = AccessTools.Method(patchType, postfixName)
-            ?? throw new MissingMethodException(patchType.FullName, postfixName);
-        harmony.Patch(original, postfix: new HarmonyMethod(postfix));
+        var original = ModReflect.Target(type, methodName, argumentTypes);
+        var postfix = ModReflect.Target(patchType, postfixName);
+        harmony.Patch(original, postfix: new HarmonyMethod((System.Reflection.MethodInfo)postfix));
     }
 
     public void OnDisable()

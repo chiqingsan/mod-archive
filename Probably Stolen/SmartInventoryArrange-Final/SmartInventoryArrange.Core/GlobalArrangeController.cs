@@ -110,34 +110,26 @@ public sealed class GlobalArrangeController : IDisposable
 				list.Add(p.Usable[l, j]);
 			}
 		}
-		return HashCompat.Sha256Hex(Encoding.UTF8.GetBytes(StableText.Serialize(new
-		{
-			Width = p.Width,
-			Height = p.Height,
-			usable = list,
-			fixedItems = Enumerable.Select(p.Fixed.OrderBy((Placement q) => q.StableId, (IComparer<string>?)StringComparer.Ordinal), (Placement q) => new
-			{
-				StableId = q.StableId,
-				X = q.X,
-				Y = q.Y,
-				GameOrientation = q.GameOrientation,
-				Category = q.Category,
-				mask = q.Mask.Signature
-			}),
-			items = Enumerable.Select(p.Items.OrderBy((LayoutItem i) => i.StableId, (IComparer<string>?)StringComparer.Ordinal), (LayoutItem i) => new
-			{
-				StableId = i.StableId,
-				ItemId = i.ItemId,
-				PrimaryCategory = i.PrimaryCategory,
-				VisualPriority = i.VisualPriority,
-				categories = Enumerable.OrderBy(i.Categories, (string c) => c, (IComparer<string>?)StringComparer.Ordinal),
-				orientations = Enumerable.Select(Enumerable.OrderBy(i.Orientations, (Orientation o) => o.GameOrientation).ThenBy((Orientation o) => o.Mask.Signature, (IComparer<string>?)StringComparer.Ordinal), (Orientation o) => new
-				{
-					GameOrientation = o.GameOrientation,
-					mask = o.Mask.Signature
-				})
-			}),
-			categoryOrder = Enumerable.Select(Enumerable.OrderBy<KeyValuePair<string, int>, string>(p.CategoryOrder, (KeyValuePair<string, int> k) => k.Key, (IComparer<string>?)StringComparer.Ordinal), (KeyValuePair<string, int> k) => new { k.Key, k.Value })
-		})));
+		return HashCompat.Sha256Hex(Encoding.UTF8.GetBytes(StableText.SerializeObject(
+			"Width", p.Width,
+			"Height", p.Height,
+			"usable", list,
+			"fixedItems", Enumerable.Select(p.Fixed.OrderBy((Placement q) => q.StableId, (IComparer<string>?)StringComparer.Ordinal), (Placement q) => new StableText.Raw(StableText.SerializeObject(
+				"StableId", q.StableId,
+				"X", q.X,
+				"Y", q.Y,
+				"GameOrientation", q.GameOrientation,
+				"Category", q.Category,
+				"mask", q.Mask.Signature))),
+			"items", Enumerable.Select(p.Items.OrderBy((LayoutItem i) => i.StableId, (IComparer<string>?)StringComparer.Ordinal), (LayoutItem i) => new StableText.Raw(StableText.SerializeObject(
+				"StableId", i.StableId,
+				"ItemId", i.ItemId,
+				"PrimaryCategory", i.PrimaryCategory,
+				"VisualPriority", i.VisualPriority,
+				"categories", Enumerable.OrderBy(i.Categories, (string c) => c, (IComparer<string>?)StringComparer.Ordinal),
+				"orientations", Enumerable.Select(Enumerable.OrderBy(i.Orientations, (Orientation o) => o.GameOrientation).ThenBy((Orientation o) => o.Mask.Signature, (IComparer<string>?)StringComparer.Ordinal), (Orientation o) => new StableText.Raw(StableText.SerializeObject(
+					"GameOrientation", o.GameOrientation,
+					"mask", o.Mask.Signature)))))),
+			"categoryOrder", Enumerable.Select(Enumerable.OrderBy<KeyValuePair<string, int>, string>(p.CategoryOrder, (KeyValuePair<string, int> k) => k.Key, (IComparer<string>?)StringComparer.Ordinal), (KeyValuePair<string, int> k) => new StableText.Raw(StableText.SerializeObject("Key", k.Key, "Value", k.Value))))));
 	}
 }

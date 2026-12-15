@@ -138,17 +138,26 @@ Check(spaceFallback.Select(option => option.Space).SequenceEqual(new[] { 3, 2, 1
 var cappedFallback = new List<SelectionPlanner.Option>();
 SelectionPlanner.AppendAlternatives(Groups(Enumerable.Range(0, 40).Select(index => ((long)(80 - index), 1)).ToArray()), cappedFallback, new HashSet<int>(), 0, false);
 Check(cappedFallback.Count == 33, "fallback candidate batch stays bounded");
-MenuCellKind NativeCell(int x, int y) => x == 0 && y < 7 ? MenuCellKind.Text : MenuCellKind.Empty;
-Check(MenuStructure.IsNativeRow(1, 7, NativeCell), "native 1-column 7-row context menu is recognized");
-Check(!MenuStructure.IsNativeRow(7, 1, NativeCell) && !MenuStructure.IsNativeRow(1, 6, NativeCell),
-    "context menu with a different size is not mistaken for the native layout");
-Check(!MenuStructure.IsNativeRow(1, 7, (x, y) => y == 3 ? MenuCellKind.Other : MenuCellKind.Text),
-    "native layout detection requires text buttons only");
-Check(MenuStructure.TryLocateWrappedRow(1, 2,
-        (x, y) => y == 0 ? MenuCellKind.Grid : MenuCellKind.Text,
-        (x, y) => y == 0,
-        out int wrappedX, out int wrappedY) && wrappedX == 0 && wrappedY == 0,
-    "nested native menu wrapped by another mod is located by its container cell");
-Check(!MenuStructure.TryLocateWrappedRow(1, 2, (x, y) => MenuCellKind.Text, (x, y) => false, out _, out _),
-    "unknown context menu structure is rejected instead of being taken over");
-Console.WriteLine($"{passed} checks passed.");
+    MenuCellKind NativeCell(int x, int y) => x == 0 && y < 8 ? MenuCellKind.Text : MenuCellKind.Empty;
+    Check(MenuStructure.IsTextColumn(1, 7, NativeCell), "native 1-column 7-row context menu is recognized");
+    Check(MenuStructure.IsTextColumn(1, 8, NativeCell), "native 1-column 8-row context menu (game 0.46D update) is recognized");
+    Check(!MenuStructure.IsTextColumn(7, 1, NativeCell) && !MenuStructure.IsTextColumn(1, 0, NativeCell),
+        "context menu with a different size is not mistaken for the native layout");
+    Check(!MenuStructure.IsTextColumn(1, 7, (x, y) => y == 3 ? MenuCellKind.Other : MenuCellKind.Text),
+        "native layout detection requires text buttons only");
+    Check(MenuStructure.TryLocateWrappedRow(1, 2,
+            (x, y) => y == 0 ? MenuCellKind.Grid : MenuCellKind.Text,
+            (x, y) => y == 0,
+            out int wrappedX, out int wrappedY) && wrappedX == 0 && wrappedY == 0,
+        "nested native menu wrapped by another mod is located by its container cell");
+    Check(!MenuStructure.TryLocateWrappedRow(1, 2, (x, y) => MenuCellKind.Text, (x, y) => false, out _, out _),
+        "unknown context menu structure is rejected instead of being taken over");
+    Check(MenuStructure.TryFindOwnCell(1, 9, (x, y) => MenuCellKind.Text, (x, y) => y == 8, out int ownRow) && ownRow == 8,
+        "leftover menu from a previous takeover is located by its own button");
+    Check(!MenuStructure.TryFindOwnCell(1, 8, (x, y) => MenuCellKind.Text, (x, y) => false, out _),
+        "plain native menu without our button is not mistaken for a leftover menu");
+    Check(!MenuStructure.TryFindOwnCell(1, 8, (x, y) => MenuCellKind.Text, (x, y) => y == 0, out _),
+        "own button placed before the native buttons is rejected");
+    Check(!MenuStructure.TryFindOwnCell(1, 9, (x, y) => MenuCellKind.Text, (x, y) => y == 7 || y == 8, out _),
+        "more than one own button means an unexpected structure and is rejected");
+    Console.WriteLine($"{passed} checks passed.");

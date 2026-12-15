@@ -70,35 +70,40 @@ internal static class AutoPickup
     private static float nextPass;
     private static PlayerCharacter currentPlayer;
     private static bool wasEnabled;
-    private static float releaseAt;
+    private static IntPtr orphanedPickupPlayer;
+    private static float pickupStartedAt;
     private static readonly HashSet<string> sampled = new();
 
     internal static void Install(Harmony harmony)
     {
         harmony.CreateClassProcessor(typeof(RegisterPickup)).Patch();
         harmony.CreateClassProcessor(typeof(UnregisterPickup)).Patch();
+        harmony.CreateClassProcessor(typeof(ForgetPreviousInteraction)).Patch();
+    }
 
+    [HarmonyPatch(typeof(PlayerCharacter), nameof(PlayerCharacter.StartInteraction))]
+    private static class ForgetPreviousInteraction
+    {
+        private static void Prefix(PlayerCharacter __instance)
+        {
+            if (orphanedPickupPlayer == __instance.Pointer)
+                orphanedPickupPlayer = IntPtr.Zero;
+        }
     }
 
     internal static void Update()
     {
         var options = Plugin.Instance.Options;
+        if (orphanedPickupPlayer != IntPtr.Zero)
+            CheckOrphanedPickup(options.AutoPickup.Value);
         if (!options.AutoPickup.Value)
         {
-            // While disabled we never touch the player or an item; the only work left is to release a
-            // stuck interaction state left behind by an earlier synthetic pickup.
             if (wasEnabled)
             {
                 wasEnabled = false;
                 pending.Clear();
                 nextPending = 0;
                 retries.Clear();
-                releaseAt = Time.unscaledTime + 0.3f;
-            }
-            if (releaseAt > 0f && Time.unscaledTime >= releaseAt)
-            {
-                releaseAt = 0f;
-                ReleaseStuckInteraction();
             }
             return;
         }
@@ -115,10 +120,10 @@ internal static class AutoPickup
             return;
         currentPlayer = player;
         var breath = player.BreathHandler;
-        if (breath is null || breath.isAboveSealevel || player.IsActionLock || player.IsScenarioPlaying ||
-            player.IsDead())
+        if (!DiveProgress.HasLiveDiver(player) || breath.isAboveSealevel ||
+            player.IsActionLock || player.IsScenarioPlaying)
             return;
-        if (player.isInteracting?.Value == true)
+        if (player.isInteracting?.Value == true || player.IsInteractionAnim)
             return;
 
         if (activePlayer != player.Pointer)
@@ -162,7 +167,15 @@ internal static class AutoPickup
             bool available = item.CheckAvailableInteraction(player);
 
             if (available)
+            {
                 item.SuccessInteract(player);
+                if ((player.isInteracting?.Value == true || player.IsInteractionAnim) &&
+                    player.CurrentInteractionObject is null)
+                {
+                    orphanedPickupPlayer = player.Pointer;
+                    pickupStartedAt = now;
+                }
+            }
             else
                 retries[item.Pointer] = new Retry(now + RetryDelay, 0f, 0f);
 
@@ -171,15 +184,24 @@ internal static class AutoPickup
 
     }
 
-    private static void ReleaseStuckInteraction()
+    private static void CheckOrphanedPickup(bool enabled)
     {
-        if (!InGameManager.hasInstance || !InGameManager.Instance.IsLoadedAll)
+        var player = InGameManager.hasInstance && InGameManager.Instance.IsLoadedAll &&
+            !SceneLoader.IsSceneLoading ? InGameManager.TryGetPlayerCharacter : null;
+        if (!player || player.Pointer != orphanedPickupPlayer || !DiveProgress.HasLiveDiver(player) ||
+            player.CurrentInteractionObject is not null ||
+            (player.isInteracting?.Value != true && !player.IsInteractionAnim) ||
+            player.IsActionLock || player.IsScenarioPlaying)
+        {
+            orphanedPickupPlayer = IntPtr.Zero;
             return;
-        var player = InGameManager.TryGetPlayerCharacter;
-        if (!player || !player.IsInteractionAnim || player.CurrentInteractionObject is not null)
+        }
+        if (enabled || Time.timeScale == 0f || Time.unscaledTime < pickupStartedAt + RetryDelay)
             return;
+        orphanedPickupPlayer = IntPtr.Zero;
         player.StopInteraction();
-        Plugin.Instance.Log.LogInfo("AutoPickup released a stuck interaction state after being disabled.");
+        player.ReleaseCurrentInteractionObject();
+        Plugin.Instance.Log.LogWarning("AutoPickup released a stuck interaction state after being disabled.");
     }
 
     private static void Sample(Vector2 position, float limit, LootBox box, float now)
@@ -288,6 +310,8 @@ internal static class AutoPickup
         return false;
     }
 }
+
+
 
 
 

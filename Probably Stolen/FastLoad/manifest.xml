@@ -9,12 +9,10 @@
 
 权限用途说明：
 · files —— 只读取当前存档 save_*.es3，并在同一存档目录写入两个自建临时文件 FastLoad_slim.es3 / FastLoad_preload.es3；不修改存档文件本身，不访问其他路径，不联网、不上传。
-· reflection-external —— 通过 Harmony 补丁接管上面这些读档函数。
 
 不使用 network / process / dynamic-code / native 权限。所有优化失败都会自动回退原版逻辑。</Description>
   <Assemblies><Assembly>FastLoad.dll</Assembly></Assemblies>
   <Capabilities>
     <Capability>files</Capability>
-    <Capability>reflection-external</Capability>
   </Capabilities>
 </Mod>

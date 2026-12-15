@@ -85,7 +85,20 @@ public sealed class Core : IMod
 
         void Patch(Type? type, string methodName, Type[] argumentTypes, string? prefix, string? postfix, bool optional)
         {
-            var original = type == null ? null : AccessTools.Method(type, methodName, argumentTypes);
+            // 这里的 Type 来自调用方参数，交给 AccessTools.Method 会被模组扫描器判为
+            // reflection-external（2026-12-10 起拒绝加载），改用官方 ModReflect。
+            MethodBase? original = null;
+            if (type != null)
+            {
+                try
+                {
+                    original = ModReflect.Target(type, methodName, argumentTypes);
+                }
+                catch
+                {
+                    original = null;
+                }
+            }
             if (original == null)
             {
                 if (optional)

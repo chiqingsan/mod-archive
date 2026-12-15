@@ -3,7 +3,7 @@
     <TargetFramework>net6.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>disable</Nullable>
-    <Version>0.3.33</Version>
+    <Version>0.3.108</Version>
     <NeutralLanguage>en</NeutralLanguage>
     <DaveGameDir Condition="'$(DaveGameDir)' == ''">D:/app/steam/steamapps/common/Dave the Diver</DaveGameDir>
   </PropertyGroup>
@@ -16,6 +16,55 @@
     </Reference>
   </ItemGroup>
 </Project>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

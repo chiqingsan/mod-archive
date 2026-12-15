@@ -1,5 +1,6 @@
 using HarmonyLib;
 using Il2CppInterop.Runtime.Injection;
+using JDLC;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -10,6 +11,7 @@ namespace DaveQoLPack;
 internal static class NativeButtons
 {
     private const string MenuReturnPath = "DialogueButton_Cancel";
+    private const string JungleMenuReturnPath = "ButtonArea/DialogueButton_Cancel";
     private const string RecipeReturnPath = "SushibarPopup/Bottom_buttons/DialogueButton_Cancel";
     // The popup close only exists while the native popup is open; these are the resident detail
     // buttons, used as anchors when the popup is closed so the action stays visible.
@@ -22,6 +24,7 @@ internal static class NativeButtons
     private static ButtonPair menuPair;
     private static ButtonPair recipePair;
     private static RecipeScrollerSheet activeSheet;
+    private static JungleSushiBarRecipeScrollerSheet activeJungleSheet;
     private static SettingsText buttonText;
     private static Transform menuReturn, recipeReturn;
     private static int refreshesLeft;
@@ -34,6 +37,10 @@ internal static class NativeButtons
         harmony.CreateClassProcessor(typeof(MenuHidden)).Patch();
         harmony.CreateClassProcessor(typeof(PanelOpened)).Patch();
         harmony.CreateClassProcessor(typeof(PanelClosed)).Patch();
+        harmony.CreateClassProcessor(typeof(JungleMenuShown)).Patch();
+        harmony.CreateClassProcessor(typeof(JungleMenuHidden)).Patch();
+        harmony.CreateClassProcessor(typeof(JunglePanelOpened)).Patch();
+        harmony.CreateClassProcessor(typeof(JunglePanelClosed)).Patch();
     }
 
     internal static void Update()
@@ -57,7 +64,7 @@ internal static class NativeButtons
 
     internal static void AnchorChanged(Transform anchor)
     {
-        if (!refreshing && activeSheet && (anchor == menuReturn || anchor == recipeReturn))
+        if (!refreshing && (activeSheet || activeJungleSheet) && (anchor == menuReturn || anchor == recipeReturn))
             refreshesLeft = MountAttempts;
     }
 
@@ -68,6 +75,8 @@ internal static class NativeButtons
             Remove(ref menuPair);
         if (!options.RecipeUpgrade.Value)
             Remove(ref recipePair);
+        if (activeJungleSheet)
+            return RefreshJungle(options);
         if ((!options.AutoSupply.Value && !options.RecipeUpgrade.Value) || !activeSheet)
             return true;
         if (!activeSheet.isActiveAndEnabled || SceneLoader.IsSceneLoading)
@@ -92,6 +101,27 @@ internal static class NativeButtons
         return menuReady && recipeReady;
     }
 
+    private static bool RefreshJungle(Settings options)
+    {
+        if (!activeJungleSheet.isActiveAndEnabled || SceneLoader.IsSceneLoading)
+            return false;
+        var menu = activeJungleSheet.MenuController.transform;
+        var recipes = activeJungleSheet.recipeController.transform;
+        bool menuReady = !options.AutoSupply.Value || MountJungle(ref menuPair, ref menuReturn,
+            menu, JungleMenuReturnPath, buttonText["AutoSupplyButton"], OnAutoSupply);
+        bool recipesReady = !options.RecipeUpgrade.Value || MountJungle(ref recipePair, ref recipeReturn,
+            recipes, RecipeReturnPath, buttonText["UpgradeAllButton"], OnUpgradeAll);
+        return menuReady && recipesReady;
+    }
+
+    private static bool MountJungle(ref ButtonPair pair, ref Transform anchor, Transform card, string path,
+        string label, Action action)
+    {
+        if (!anchor)
+            anchor = Watch(card, path);
+        return anchor && Ensure(ref pair, card, anchor, label, action);
+    }
+
     private static Transform Watch(Transform card, string path, params string[] fallbacks)
     {
         var first = card.Find(path);
@@ -110,7 +140,20 @@ internal static class NativeButtons
 
     private static void Track(RecipeScrollerSheet sheet)
     {
+        activeJungleSheet = null;
         activeSheet = sheet;
+        BeginMount();
+    }
+
+    private static void Track(JungleSushiBarRecipeScrollerSheet sheet)
+    {
+        activeSheet = null;
+        activeJungleSheet = sheet;
+        BeginMount();
+    }
+
+    private static void BeginMount()
+    {
         buttonText = SettingsText.ForGame();
         menuReturn = recipeReturn = null;
         refreshesLeft = MountAttempts;
@@ -120,6 +163,7 @@ internal static class NativeButtons
     private static void Untrack()
     {
         activeSheet = null;
+        activeJungleSheet = null;
         menuReturn = recipeReturn = null;
         refreshesLeft = 0;
         menuPair?.Hide();
@@ -160,6 +204,43 @@ internal static class NativeButtons
         private static void Prefix(ManagementPanel __instance)
         {
             if (activeSheet && activeSheet.Pointer == __instance.FocusSheet?.Pointer)
+                Untrack();
+        }
+    }
+
+    [HarmonyPatch(typeof(JungleSushiBarRecipeScrollerSheet), nameof(JungleSushiBarRecipeScrollerSheet.ShowSheet))]
+    private static class JungleMenuShown
+    {
+        private static void Postfix(JungleSushiBarRecipeScrollerSheet __instance) => Track(__instance);
+    }
+
+    [HarmonyPatch(typeof(JungleSushiBarRecipeScrollerSheet), nameof(JungleSushiBarRecipeScrollerSheet.HideSheet))]
+    private static class JungleMenuHidden
+    {
+        private static void Postfix(JungleSushiBarRecipeScrollerSheet __instance)
+        {
+            if (__instance == activeJungleSheet)
+                Untrack();
+        }
+    }
+
+    [HarmonyPatch(typeof(JungleSushiBarManagementPanel), nameof(JungleSushiBarManagementPanel.ShowItemPanel))]
+    private static class JunglePanelOpened
+    {
+        private static void Postfix(JungleSushiBarManagementPanel __instance)
+        {
+            var sheet = __instance.FocusSheet?.TryCast<JungleSushiBarRecipeScrollerSheet>();
+            if (sheet && sheet != activeJungleSheet)
+                Track(sheet);
+        }
+    }
+
+    [HarmonyPatch(typeof(JungleSushiBarManagementPanel), nameof(JungleSushiBarManagementPanel.HideItemPanel))]
+    private static class JunglePanelClosed
+    {
+        private static void Prefix(JungleSushiBarManagementPanel __instance)
+        {
+            if (activeJungleSheet && activeJungleSheet.Pointer == __instance.FocusSheet?.Pointer)
                 Untrack();
         }
     }

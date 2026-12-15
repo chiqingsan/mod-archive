@@ -66,10 +66,27 @@ public sealed class TooltipCompositionBars : MonoBehaviour
             if (!id.StartsWith(LinkPrefix, StringComparison.Ordinal))
                 continue;
 
-            var values = id.Substring(LinkPrefix.Length).Split(':');
-            var fraction = double.Parse(values[0], CultureInfo.InvariantCulture);
-            var rgb = int.Parse(values[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-            var character = info.characterInfo[link.linkTextfirstCharacterIndex];
+            // Never let a malformed or truncated id throw inside the canvas rebuild:
+            // an exception here would repeat every frame and hide every bar.
+            var payload = id.Substring(LinkPrefix.Length);
+            var separator = payload.IndexOf(':');
+            if (separator <= 0 || separator >= payload.Length - 1)
+                continue;
+            if (!double.TryParse(payload.Substring(0, separator), NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out var fraction))
+                continue;
+            // "NaN" and "Infinity" parse successfully but clamp to NaN, which would
+            // push a NaN anchor into the canvas every frame.
+            if (double.IsNaN(fraction) || double.IsInfinity(fraction))
+                continue;
+            if (!int.TryParse(payload.Substring(separator + 1), NumberStyles.HexNumber,
+                    CultureInfo.InvariantCulture, out var rgb))
+                continue;
+
+            var characterIndex = link.linkTextfirstCharacterIndex;
+            if (characterIndex < 0 || characterIndex >= info.characterCount)
+                continue;
+            var character = info.characterInfo[characterIndex];
             if (count == _rows.Count)
             {
                 var track = CreateImage("AquaSense Track", text.rectTransform);

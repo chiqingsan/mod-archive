@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Linq;
-using System.Threading.Tasks;
 using HarmonyLib;
 using SmartInventoryArrange.Core;
 using UnityEngine;
@@ -86,6 +85,11 @@ public sealed class SmartArrangeMod : IMod
 		long BackgroundAlloc,
 		long AdvanceAlloc);
 
+	private sealed class BackgroundWork
+	{
+		public BackgroundResult? Result;
+	}
+
 	private static IEnumerator Arrange(GameGridInventory inventory, long clickFrameStarted, bool keepContainers)
 	{
 		long captureGcStart = PerfTrace.MarkGc();
@@ -142,39 +146,26 @@ public sealed class SmartArrangeMod : IMod
 			InventoryTransaction capturedTransaction = transaction;
 			long backgroundGcStart = PerfTrace.MarkGc();
 			long waitStarted = PerfTrace.Mark();
-			Task<BackgroundResult> task = Task.Run(() => RunBackground(capturedTransaction));
-			while (!task.IsCompleted)
+			BackgroundWork backgroundWork = new BackgroundWork();
+			failure = null;
+			IEnumerator backgroundRoutine = RunBackground(capturedTransaction, backgroundWork);
+			while (!DriveOne(backgroundRoutine, ref failure))
 			{
-				yield return null;
+				yield return backgroundRoutine.Current;
 			}
-			PerfTrace.Add("backgroundWait", waitStarted);
-			try
+			if (failure != null || backgroundWork.Result == null)
 			{
-				if (task.IsFaulted)
-				{
-					throw task.Exception?.GetBaseException() ?? new InvalidOperationException("Background solver failed.");
-				}
-				if (task.IsCanceled)
-				{
-					throw new OperationCanceledException("Background solver was cancelled.");
-				}
-				background = task.Result;
-			}
-			catch (Exception ex2)
-			{
-				failure = ex2;
-			}
-			if (failure != null || background == null)
-			{
-				HandleFailure(transaction, false, false, failure ?? new InvalidOperationException("Background solver failed."));
+				HandleFailure(transaction, false, false, failure ?? new InvalidOperationException("Background solver produced no result."));
 				PerfTrace.Flush("background-failed");
 				yield break;
 			}
+			background = backgroundWork.Result;
+			PerfTrace.Add("solverWait", waitStarted);
 			PerfTrace.AddMs("validateProblem", background.ValidateMs);
 			PerfTrace.AddMs("problemMetrics", background.MetricsMs);
 			PerfTrace.AddMs("sessionContext", background.ContextMs);
 			PerfTrace.AddMs("begin", background.BeginMs);
-			PerfTrace.AddGc("backgroundGc", backgroundGcStart);
+			PerfTrace.AddGc("solverGc", backgroundGcStart);
 			LogSnapshot(transaction, background.Occupancy, background.Mode);
 			LogRequest(background.Request);
 			long applyFrameStarted = PerfTrace.Mark();
@@ -216,7 +207,7 @@ public sealed class SmartArrangeMod : IMod
 		}
 	}
 
-	private static BackgroundResult RunBackground(InventoryTransaction tx)
+	private static IEnumerator RunBackground(InventoryTransaction tx, BackgroundWork work)
 	{
 		long backgroundAllocStart = PerfTrace.MarkAlloc();
 		long validateStarted = PerfTrace.Mark();
@@ -232,13 +223,41 @@ public sealed class SmartArrangeMod : IMod
 		long beginStarted = PerfTrace.Mark();
 		GlobalArrangeController.Request request = Search.Begin(tx.Problem, tx.OriginalPlacements, context);
 		double beginMs = PerfTrace.ElapsedMs(beginStarted);
-		Native34Solver.SearchProgress progress = request.Session.Advance(request.NodeBudget, request.SolutionBatch);
+		System.Diagnostics.Stopwatch searchTimer = System.Diagnostics.Stopwatch.StartNew();
+		Native34Solver.SearchProgress progress;
+		long totalNodes = 0;
+		int initialCandidates = request.Session.UniqueCandidates;
+		int rawSolutions = 0;
+		bool improved = false;
+		do
+		{
+			int nodeBudget = (int)Math.Min(4096L, request.NodeBudget - totalNodes);
+			int solutionBatch = Math.Min(8, request.SolutionBatch - rawSolutions);
+			progress = request.Session.Advance(Math.Max(1, nodeBudget), Math.Max(1, solutionBatch));
+			totalNodes += progress.NewNodes;
+			rawSolutions += progress.RawSolutions;
+			improved |= progress.Improved;
+			if (request.Session.CanContinue && totalNodes < request.NodeBudget && rawSolutions < request.SolutionBatch)
+			{
+				yield return null;
+			}
+		}
+		while (request.Session.CanContinue && totalNodes < request.NodeBudget && rawSolutions < request.SolutionBatch);
+		searchTimer.Stop();
+		progress = progress with
+		{
+			Result = progress.Result with { Elapsed = searchTimer.Elapsed },
+			NewNodes = totalNodes,
+			NewCandidates = progress.TotalCandidates - initialCandidates,
+			RawSolutions = rawSolutions,
+			Improved = improved,
+			CanContinue = request.Session.CanContinue
+		};
 		long advanceAlloc = request.Session.LastAdvanceAllocatedBytes;
 		string diagnostic = request.Session.Diagnostic;
 		LayoutScore score = DeterministicSolver.Evaluate(tx.Problem, tx.OriginalPlacements);
 		LayoutResult result = tx.OrderInstances(progress.Result);
-		long backgroundAlloc = PerfTrace.MarkAlloc() - backgroundAllocStart;
-		return new BackgroundResult(request, result, score, progress, diagnostic, occupancy, mode, validateMs, metricsMs, contextMs, beginMs, backgroundAlloc, advanceAlloc);
+		work.Result = new BackgroundResult(request, result, score, progress, diagnostic, occupancy, mode, validateMs, metricsMs, contextMs, beginMs, PerfTrace.MarkAlloc() - backgroundAllocStart, advanceAlloc);
 	}
 
 	internal static string DescribeInventory(GameGridInventory? inventory)

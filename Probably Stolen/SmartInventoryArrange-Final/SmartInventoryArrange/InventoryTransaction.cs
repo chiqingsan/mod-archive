@@ -166,24 +166,20 @@ internal sealed class InventoryTransaction
 
 	internal string BuildSessionContext()
 	{
-		return HashCompat.Sha256Hex(JsonSerializer.SerializeToUtf8Bytes(new
-		{
-			inventory = ReferenceIdentity.Pointer(_inventory).ToString(),
-			originX = _originX,
-			originY = _originY,
-			keepContainers = _keepContainers,
-			windows = Enumerable.Select(Enumerable.OrderBy((IEnumerable<KeyValuePair<IntPtr, bool>>)_capturedWindowPresence, (KeyValuePair<IntPtr, bool> x) => x.Key.ToInt64()), (KeyValuePair<IntPtr, bool> x) => new
-			{
-				pointer = x.Key.ToString(),
-				exists = x.Value
-			}),
-			instances = Enumerable.OrderBy(Enumerable.Select((IEnumerable<ValueTuple<GameItem, GridShape>>)_allOriginal, (ValueTuple<GameItem, GridShape> x) => ReferenceIdentity.Pointer(x.Item1).ToString()), (string x) => x, (IComparer<string>?)StringComparer.Ordinal),
-			movableIdentity = Enumerable.OrderBy(Enumerable.Select((IEnumerable<Snap>)_movable, (Snap x) => new
-			{
-				StableId = x.StableId,
-				pointer = ReferenceIdentity.Pointer(x.Item).ToString()
-			}), x => x.StableId, (IComparer<string>?)StringComparer.Ordinal)
-		}));
+		return HashCompat.Sha256Hex(Encoding.UTF8.GetBytes(StableText.SerializeObject(
+			"inventory", ReferenceIdentity.Pointer(_inventory).ToString(),
+			"originX", _originX,
+			"originY", _originY,
+			"keepContainers", _keepContainers,
+			"windows", Enumerable.Select(
+				Enumerable.OrderBy((IEnumerable<KeyValuePair<IntPtr, bool>>)_capturedWindowPresence, (KeyValuePair<IntPtr, bool> x) => x.Key.ToInt64()),
+				(KeyValuePair<IntPtr, bool> x) => new StableText.Raw(StableText.SerializeObject("pointer", x.Key.ToString(), "exists", x.Value))),
+			"instances", Enumerable.OrderBy(Enumerable.Select((IEnumerable<ValueTuple<GameItem, GridShape>>)_allOriginal, (ValueTuple<GameItem, GridShape> x) => ReferenceIdentity.Pointer(x.Item1).ToString()), (string x) => x, (IComparer<string>?)StringComparer.Ordinal),
+			"movableIdentity", Enumerable.Select(
+				Enumerable.OrderBy(
+					Enumerable.Select((IEnumerable<Snap>)_movable, (Snap x) => new ValueTuple<string, string>(x.StableId, StableText.SerializeObject("StableId", x.StableId, "pointer", ReferenceIdentity.Pointer(x.Item).ToString()))),
+					(ValueTuple<string, string> x) => x.Item1, (IComparer<string>?)StringComparer.Ordinal),
+				(ValueTuple<string, string> x) => new StableText.Raw(x.Item2)))));
 	}
 
 	internal static IEnumerator CaptureCoroutine(GameGridInventory inventory, bool keepContainers, CaptureResult result)

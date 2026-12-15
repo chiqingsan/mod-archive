@@ -130,19 +130,17 @@ internal static class InstanceOrderNative
 				bool exposed = val.IsExposed();
 				ItemCondition realCondition = val.realCondition;
 				ItemCondition fakeCondition = val.fakeCondition;
-				list2.Add(JsonSerializer.Serialize(new
-				{
-					category = text,
-					id = val.identifier,
-					disabled = val.isDisabled,
-					kind = (int)val.featureType,
-					useCondition = val.useCondition,
-					isExposable = val.isExposable,
-					discovered = discovered,
-					exposed = exposed,
-					real = ((realCondition == null) ? null : new { realCondition.identifier, realCondition.category, realCondition.customValue, realCondition.compareValue, realCondition.display }),
-					fake = ((fakeCondition == null) ? null : new { fakeCondition.identifier, fakeCondition.category, fakeCondition.customValue, fakeCondition.compareValue, fakeCondition.display })
-				}));
+				list2.Add(StableText.SerializeObject(
+					"category", text,
+					"id", val.identifier,
+					"disabled", val.isDisabled,
+					"kind", (int)val.featureType,
+					"useCondition", val.useCondition,
+					"isExposable", val.isExposable,
+					"discovered", discovered,
+					"exposed", exposed,
+					"real", (realCondition == null) ? null : (object)new StableText.Raw(SerializeCondition(realCondition)),
+					"fake", (fakeCondition == null) ? null : (object)new StableText.Raw(SerializeCondition(fakeCondition))));
 				if (!val.isDisabled)
 				{
 					if (flag && val.useCondition && realCondition != null)
@@ -159,6 +157,13 @@ internal static class InstanceOrderNative
 		string text2 = HashCompat.Sha256Hex(JsonSerializer.SerializeToUtf8Bytes(Enumerable.OrderBy((IEnumerable<string>)list2, (string x) => x, (IComparer<string>?)StringComparer.Ordinal)));
 		return new ValueTuple<Condition[], string>(Enumerable.ToArray(((IEnumerable<Condition>)list).OrderBy((Condition x) => x.Category, (IComparer<string>?)StringComparer.Ordinal).ThenBy((Condition x) => x.Id, (IComparer<string>?)StringComparer.Ordinal).ThenBy((Condition x) => x.Custom)), text2);
 	}
+
+	private static string SerializeCondition(ItemCondition condition) => StableText.SerializeObject(
+		"identifier", condition.identifier,
+		"category", condition.category,
+		"customValue", condition.customValue,
+		"compareValue", condition.compareValue,
+		"display", condition.display);
 
 	internal static InstanceOrderInfo Read(GameItem item, string stableId)
 	{
@@ -344,22 +349,18 @@ internal static class InstanceOrderNative
 			{
 				string current = enumerator.Current;
 				TagState val2 = val[current];
-				list.Add((val2 == null) ? JsonSerializer.Serialize(new
-				{
-					key = current,
-					missing = true
-				}) : JsonSerializer.Serialize(new
-				{
-					key = current,
-					identifier = val2.identifier,
-					valueEnabled = val2.valueEnabled,
-					valueInt = val2.valueInt,
-					valueLong = val2.valueLong,
-					floatBits = HashCompat.SingleBits(val2.valueFloat),
-					doubleBits = HashCompat.DoubleBits(val2.valueDouble),
-					valueBool = val2.valueBool,
-					internalValueString = val2.valueString
-				}));
+				list.Add((val2 == null)
+					? StableText.SerializeObject("key", current, "missing", true)
+					: StableText.SerializeObject(
+						"key", current,
+						"identifier", val2.identifier,
+						"valueEnabled", val2.valueEnabled,
+						"valueInt", val2.valueInt,
+						"valueLong", val2.valueLong,
+						"floatBits", HashCompat.SingleBits(val2.valueFloat),
+						"doubleBits", HashCompat.DoubleBits(val2.valueDouble),
+						"valueBool", val2.valueBool,
+						"internalValueString", val2.valueString));
 			}
 		}
 		return HashCompat.Sha256Hex(JsonSerializer.SerializeToUtf8Bytes(Enumerable.OrderBy((IEnumerable<string>)list, (string x) => x, (IComparer<string>?)StringComparer.Ordinal)));
@@ -521,6 +522,19 @@ internal static class InstanceOrderNative
 
 	internal static string FingerprintSuffix(GameItem item)
 	{
-		return JsonSerializer.Serialize(Read(item, ""));
+		InstanceOrderInfo info = Read(item, "");
+		return StableText.SerializeObject(
+			"StableId", info.StableId,
+			"ItemId", info.ItemId,
+			"CurrentName", info.CurrentName,
+			"WineState", info.WineState,
+			"AgeDays", info.AgeDays,
+			"VolumeUl", info.VolumeUl,
+			"RemainingUses", info.RemainingUses,
+			"RemainingEnergy", info.RemainingEnergy,
+			"Durability", info.Durability,
+			"Purity", info.Purity,
+			"ChemicalContamination", info.ChemicalContamination,
+			"PhysicalContamination", info.PhysicalContamination);
 	}
 }

@@ -1,5 +1,7 @@
+using DR;
 using HarmonyLib;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using JDLC;
 using UnityEngine;
 
 namespace DaveQoLPack;
@@ -20,6 +22,11 @@ internal static class RecipeUpgrade
         internal RecipeScrollerSheet Sheet;
         internal SushiBarKitchen Kitchen;
         internal CookingStudyStartPanel Executor;
+        internal JungleSushiBarManagementPanel JungleOwner;
+        internal JungleSushiBarRecipeScrollerSheet JungleSheet;
+        internal JungleCookingStudyManager JungleKitchen;
+        internal JungleSushiBarCookingStudyStartPanel JungleExecutor;
+        internal Func<int, int> Available;
         internal SettingsText Text;
         internal readonly Queue<PendingRecipe> Recipes = new();
         internal readonly Dictionary<int, int> Cost = new();
@@ -38,9 +45,20 @@ internal static class RecipeUpgrade
         if (!Plugin.Instance.Options.RecipeUpgrade.Value || batch is not null)
             return;
 
+        if (!RestaurantContext.CanUseMenu)
+        {
+            NoticeBar.Show(text["OpenRestaurantMenu"]);
+            return;
+        }
+        var jungle = RestaurantContext.FindOpenJungleMenu(out var jungleOwner);
+        if (jungle)
+        {
+            StartJungle(jungle, jungleOwner, text);
+            return;
+        }
+
         var sheet = RestaurantContext.FindOpenMenu(out var owner);
-        if (!sheet || SceneLoader.IsSceneLoading ||
-            TutorialManager.Instance is { IsActiveTutorialProceeding: true })
+        if (!sheet)
         {
             NoticeBar.Show(text["OpenRestaurantMenu"]);
             return;
@@ -51,7 +69,8 @@ internal static class RecipeUpgrade
             return;
         }
         var kitchen = SushiBarKitchen.Instance;
-        if (kitchen is null)
+        var storage = IngredientsStorage.Instance;
+        if (kitchen is null || storage is null)
         {
             NoticeBar.Show(text["OpenRestaurantMenu"]);
             return;
@@ -63,7 +82,8 @@ internal static class RecipeUpgrade
             return;
         }
 
-        var request = new Batch { Owner = owner, Sheet = sheet, Kitchen = kitchen, Executor = executor, Text = text };
+        var request = new Batch { Owner = owner, Sheet = sheet, Kitchen = kitchen, Executor = executor, Text = text,
+            Available = id => storage[id]?.TotalCount() ?? 0 };
         var recipes = kitchen.m_RecipeStudyBook.GetEnumerator();
         while (recipes.MoveNext())
         {
@@ -77,15 +97,51 @@ internal static class RecipeUpgrade
             Finish(request);
     }
 
+    private static void StartJungle(JungleSushiBarRecipeScrollerSheet sheet, JungleSushiBarManagementPanel owner, SettingsText text)
+    {
+        if (RestaurantContext.HasJunglePopup(sheet))
+        {
+            NoticeBar.Show(text["CloseRestaurantPopup"]);
+            return;
+        }
+        var executor = sheet.recipeController.studyStartPanel;
+        if (!executor)
+        {
+            NoticeBar.Show(text["UpgradeUnavailable"]);
+            return;
+        }
+        var kitchen = JungleCookingStudyManager.Instance;
+        var storage = JungleIngredientStorage.Instance;
+        var request = new Batch { JungleOwner = owner, JungleSheet = sheet, JungleKitchen = kitchen, JungleExecutor = executor,
+            Text = text, Available = storage.GetIngredientAndItemCount };
+        var recipes = kitchen.unlockRecipes;
+        while (recipes.MoveNext())
+        {
+            var data = recipes.Current.Value;
+            if (data is not null && data.studyLevel > 0 && !data.isVIPTemp && !data.IsMaxLevel &&
+                data.Recipe is { CanUseInJungle: true, IsNotSystemRecipe: true })
+                request.Recipes.Enqueue(new PendingRecipe(data.recipeID));
+        }
+        batch = request;
+        if (request.Recipes.Count == 0)
+            Finish(request);
+    }
+
     internal static void Update()
     {
         var request = batch;
         if (request is null)
             return;
-        if (!Plugin.Instance.Options.RecipeUpgrade.Value || !OwnsOpenMenu(request) ||
-            !request.Executor || HasRecipePopup(request.Sheet))
+        bool jungle = request.JungleKitchen is not null;
+        if (!Plugin.Instance.Options.RecipeUpgrade.Value || !OwnsOpenMenu(request))
         {
             Finish(request, "the recipe menu closed or changed");
+            return;
+        }
+        if (jungle ? !request.JungleExecutor || RestaurantContext.HasJunglePopup(request.JungleSheet) :
+            !request.Executor || HasRecipePopup(request.Sheet))
+        {
+            Finish(request, "a restaurant popup opened or the study panel became unavailable");
             return;
         }
 
@@ -93,34 +149,30 @@ internal static class RecipeUpgrade
         double deadline = Time.realtimeSinceStartupAsDouble + 0.003;
         try
         {
-            var storage = IngredientsStorage.Instance;
-            if (storage is null)
-            {
-                Finish(request, "ingredient storage unavailable");
-                return;
-            }
             for (int checkedRecipes = 0; checkedRecipes < RecipeChecksPerFrame && steps < UpgradeStepsPerFrame &&
                 request.Recipes.Count != 0; checkedRecipes++)
             {
                 if (checkedRecipes > 0 && Time.realtimeSinceStartupAsDouble >= deadline)
                     break;
                 var pending = request.Recipes.Dequeue();
-                var data = request.Kitchen[pending.Id];
-                if (data is null || data.IsMaxLevel || !data.CanNextLevel())
-                    continue;
-                int level = data.studyLevel;
-                if (!PrepareCost(request, storage, data, level))
-                    continue;
-                if (!ApplyOneLevel(request, storage, data, level, out string failure))
+                int gained = jungle
+                    ? UpgradeJungleRecipe(request, pending.Id, out bool max, out string failure)
+                    : UpgradeRecipe(request, pending.Id, out max, out failure);
+                if (gained > 0)
+                {
+                    request.Levels += gained;
+                    if (!pending.AlreadyUpgraded)
+                        request.Dishes++;
+                }
+                if (failure is not null)
                 {
                     Finish(request, failure);
                     return;
                 }
-                request.Levels++;
-                if (!pending.AlreadyUpgraded)
-                    request.Dishes++;
+                if (gained == 0)
+                    continue;
                 steps++;
-                if (!data.IsMaxLevel)
+                if (!max)
                     request.Recipes.Enqueue(pending with { AlreadyUpgraded = true });
             }
         }
@@ -140,10 +192,22 @@ internal static class RecipeUpgrade
         }
     }
 
-    private static bool OwnsOpenMenu(Batch request) =>
-        !SceneLoader.IsSceneLoading && request.Owner && request.Owner.IsShow && !request.Owner.IsTransitioning &&
-        request.Sheet && request.Sheet.isActiveAndEnabled && request.Owner.FocusSheet?.Pointer == request.Sheet.Pointer &&
-        SushiBarKitchen.Instance?.Pointer == request.Kitchen.Pointer;
+    private static bool OwnsOpenMenu(Batch request)
+    {
+        if (SceneLoader.IsSceneLoading)
+            return false;
+        if (request.JungleKitchen is not null)
+        {
+            var sheet = request.JungleSheet;
+            var owner = request.JungleOwner;
+            return owner && owner.isActiveAndEnabled && owner.IsShow && !owner.IsTransitioning &&
+                sheet && sheet.isActiveAndEnabled &&
+                owner.FocusSheet?.Pointer == sheet.Pointer && JungleCookingStudyManager.Instance?.Pointer == request.JungleKitchen.Pointer;
+        }
+        return request.Owner && request.Owner.IsShow && !request.Owner.IsTransitioning &&
+            request.Sheet && request.Sheet.isActiveAndEnabled && request.Owner.FocusSheet?.Pointer == request.Sheet.Pointer &&
+            SushiBarKitchen.Instance?.Pointer == request.Kitchen.Pointer;
+    }
 
     private static bool HasRecipePopup(RecipeScrollerSheet sheet)
     {
@@ -158,11 +222,17 @@ internal static class RecipeUpgrade
         batch = null;
         if (failure is not null)
             Plugin.Instance.Log.LogWarning($"Bulk recipe upgrade stopped after {request.Levels} successful levels: {failure}");
-        if (request.Levels > 0 && OwnsOpenMenu(request))
+        if ((request.Levels > 0 || failure is not null) && OwnsOpenMenu(request))
         {
             try
             {
-                request.Sheet.RefreshCellView();
+                if (request.JungleSheet)
+                    request.JungleSheet.RefreshCellView();
+                else
+                {
+                    request.Sheet.RefreshIngredients();
+                    request.Sheet.RefreshCellView();
+                }
             }
             catch (Exception error)
             {
@@ -177,11 +247,18 @@ internal static class RecipeUpgrade
         NoticeBar.Show(message);
     }
 
-    private static bool ApplyOneLevel(Batch request, IngredientsStorage storage, CookingStudyData data, int level,
-        out string failure)
+    private static int UpgradeRecipe(Batch request, int id, out bool max, out string failure)
     {
-        var panel = request.Executor;
+        max = false;
         failure = null;
+        var data = request.Kitchen[id];
+        if (data is null || data.IsMaxLevel || !data.CanNextLevel())
+            return 0;
+        int level = data.studyLevel;
+        if (!PrepareCost(request, data.Recipe, level, CookingStudyData.GetRequiredIngredientsCount))
+            return 0;
+
+        var panel = request.Executor;
         CookingStudyData savedData = null;
         int savedTaste = 0;
         Il2CppStructArray<bool> savedDiff = null;
@@ -200,25 +277,12 @@ internal static class RecipeUpgrade
             suppressAnimation = true;
             panel.OnStartStudy();
 
-            if (data.studyLevel != level + 1)
-            {
-                failure = $"level stayed at {data.studyLevel}";
-                return false;
-            }
-            foreach (var pair in request.Cost)
-            {
-                if (request.Before[pair.Key] - Available(storage, pair.Key) != pair.Value)
-                {
-                    failure = $"ingredient {pair.Key} usage mismatch";
-                    return false;
-                }
-            }
-            return true;
+            failure = VerifyLevel(request, level, data.studyLevel);
+            max = data.IsMaxLevel;
         }
         catch (Exception error)
         {
             failure = error.Message;
-            return false;
         }
         finally
         {
@@ -230,6 +294,65 @@ internal static class RecipeUpgrade
                 panel.m_DIffResult = savedDiff;
             }
         }
+        return data.studyLevel - level;
+    }
+
+    private static int UpgradeJungleRecipe(Batch request, int id, out bool max, out string failure)
+    {
+        max = false;
+        failure = null;
+        var data = request.JungleKitchen[id];
+        if (data is null || data.IsMaxLevel || !data.CanNextLevel())
+            return 0;
+        int level = data.studyLevel;
+        if (!PrepareCost(request, data.Recipe, level, JungleCookingStudyData.GetRequiredIngredientsCount))
+            return 0;
+
+        var panel = request.JungleExecutor;
+        var savedData = panel.m_Data;
+        var savedTaste = panel.m_NextStudyTasteValue;
+        var savedDiff = panel.m_DIffResult;
+        var savedCallback = panel.m_OnActionNextLevelResult;
+        try
+        {
+            panel.m_Data = data;
+            panel.m_DIffResult = new Il2CppStructArray<bool>(4L);
+            // Updating the preview also invokes the last manually opened recipe's callback.
+            panel.m_OnActionNextLevelResult = null;
+            panel.UpdateRecipeData();
+            suppressAnimation = true;
+            panel.OnStartStudy();
+            failure = VerifyLevel(request, level, data.studyLevel);
+            max = data.IsMaxLevel;
+        }
+        catch (Exception error)
+        {
+            failure = error.Message;
+        }
+        finally
+        {
+            suppressAnimation = false;
+            if (panel)
+            {
+                panel.m_Data = savedData;
+                panel.m_NextStudyTasteValue = savedTaste;
+                panel.m_DIffResult = savedDiff;
+                panel.m_OnActionNextLevelResult = savedCallback;
+            }
+        }
+        return data.studyLevel - level;
+    }
+
+    private static string VerifyLevel(Batch request, int previous, int current)
+    {
+        if (current != previous + 1)
+            return $"unexpected level {previous} -> {current}";
+        foreach (var pair in request.Cost)
+        {
+            if (request.Before[pair.Key] - request.Available(pair.Key) != pair.Value)
+                return $"ingredient {pair.Key} usage mismatch";
+        }
+        return null;
     }
 
     private static CookingStudyStartPanel FindExecutor(RecipeScrollerSheet sheet)
@@ -249,9 +372,9 @@ internal static class RecipeUpgrade
         return null;
     }
 
-    private static bool PrepareCost(Batch request, IngredientsStorage storage, CookingStudyData data, int level)
+    private static bool PrepareCost(Batch request, RecipeEntity recipe, int level, Func<int, int, int> requiredCount)
     {
-        var ingredients = data.Recipe?.IngredientsList;
+        var ingredients = recipe?.IngredientsList;
         if (ingredients is null)
             return false;
         var cost = request.Cost;
@@ -262,22 +385,16 @@ internal static class RecipeUpgrade
         {
             var item = ingredients[i];
             cost[item.id] = cost.GetValueOrDefault(item.id) +
-                CookingStudyData.GetRequiredIngredientsCount(level, item.quantity);
+                requiredCount(level, item.quantity);
         }
         foreach (var pair in cost)
         {
-            int available = Available(storage, pair.Key);
+            int available = request.Available(pair.Key);
             if (available < pair.Value)
                 return false;
             before[pair.Key] = available;
         }
         return true;
-    }
-
-    private static int Available(IngredientsStorage storage, int id)
-    {
-        var entry = storage[id];
-        return entry is null ? 0 : entry.TotalCount();
     }
 
     [HarmonyPatch(typeof(SushiBarResultAnimManager), nameof(SushiBarResultAnimManager.Play))]

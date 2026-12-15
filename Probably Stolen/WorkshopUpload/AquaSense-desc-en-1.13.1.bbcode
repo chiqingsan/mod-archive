@@ -1,0 +1,82 @@
+Better Water Trading
+
+[h2]Introduction[/h2]
+A quality-of-life mod built around the water supplier workflow, though it works for any other profession as well. It improves water quality scanning, vanilla water quality labels and filter maintenance while preserving the game's original interaction logic.
+
+
+[h2]View Water Quality and Liquid Composition on Hover[/h2]
+With a Water Quality Scanner or Composition Spectrometer, hover over a water container that holds liquid to see its water purity, vanilla water quality label, component names, volumes and percentages.
+
+[list]
+[*]Colored component bars are on by default and show three columns: name and volume / progress bar / percentage. You can turn them off to go back to a plain-text list.
+[*]Bar mode keeps trace components: a share that would round to less than 0.01% is shown as "Less than 0.01%" and still gets the thinnest visible fill.
+[*]Volumes below 0.1 ml are shown in uL (microliters) so a small amount does not read as 0 ml.
+[*]In plain-text mode, components that round to 0.00% are hidden by default; you can turn the hiding off in the settings.
+[*]You can enable "View Liquid Composition Without a Water Quality Scanner" to see these hover details without a scanner; this option is off by default.
+[/list]
+ [b]Components shown with bars:[/b]
+[img]https://i.postimg.cc/pTLmKm6z/Pix-Pin-2026-11-06-03-50-51.png[/img]
+
+ [b]Components shown as plain text:[/b]
+[img]https://i.postimg.cc/Hsdn88j2/Pix-Pin-2026-10-29-22-38-14.png[/img]
+
+[h2]Automatically Update Water Quality Labels After Pouring[/h2]
+With a Water Quality Scanner or Composition Spectrometer, the container's vanilla water quality label is updated automatically after pouring or transferring liquid.
+
+"View Liquid Composition Without a Water Quality Scanner" only relaxes the condition for viewing hover details; updating labels automatically still requires a scanner.
+
+[h2]Water Quality Label Colors[/h2]
+Water quality labels are colored by tier so the quality is readable at a glance: Pure Water, High Quality Water, Base Water, Ghost Water and Rust Water each have their own text color, while Gutterflow Water and anything below it (including unknown water) use a warning red. The game's own [label] line is affected too.
+
+On by default; can be turned off in the settings.
+
+[h2]Filter Information and Automatic Replacement[/h2]
+Hover over a water container with a filter to see the filter's name and current durability; no scanner is needed, and empty containers work too.
+
+When a filter runs out of durability, the mod searches your inventory and nested containers for a spare filter that can be swapped in, in this priority order:
+
+[list]
+[*]Advanced Filters
+[*]Regular Filters
+[*]Other compatible filters, such as Hydroponic Reed Filters
+[/list]
+
+Within the same priority, the filter with the highest remaining durability that can actually be swapped is preferred. Before swapping, the mod checks whether the old and new filters fit into each other's slots; after a successful swap, a message appears in Chinese or English according to the game language.
+
+[b]Don't want to install a spare filter with too little durability?[/b]
+Enable "Exclude Filters Below the Durability Threshold" to skip spares under the threshold and pick the next one by the priority above. The threshold can be adjusted from 0 to 600, with the slider showing the value in real time; the default is 200 and this feature is off by default.
+
+[h2]Automatic Replacement of Tough Cotton Fabric[/h2]
+When the Tough Cotton Fabric in a water container runs out of durability, the mod finds another piece of Tough Cotton Fabric with durability left in your inventory or nested containers and swaps it in; on by default and can be turned off separately.
+
+Fabric is only swapped with fabric, and this is controlled separately from automatic filter replacement. When the minimum durability threshold is enabled, spare Tough Cotton Fabric must meet the threshold too.
+
+Filters and Tough Cotton Fabric installed in Recirculating Aquaculture System (RAS) machine slots are excluded from automatic replacement and will not be taken as spares for other water containers.
+
+[h2]Faster Water Handling[/h2]
+Two conveniences for the daily water run; both are on by default and can be turned off separately:
+
+[list]
+[*][b]Faucet fill:[/b] filling from a faucet tops the container up to its full capacity instead of stopping at 10 L, so a large tank no longer needs a second click.
+[*][b]Reverse pour:[/b] drag an empty container onto a filled one to pull water into the empty container; no need to drag the filled container onto the empty one.
+[img]https://i.postimg.cc/zfcyYYqf/Pix-Pin-2026-11-11-01-16-12.gif[/img]
+[/list]
+
+[h2]Settings and Default States[/h2]
+All options can be adjusted in the in-game mod settings:
+
+[list]
+[*]Show component shares with colored bars: Enabled by default.
+[*]View liquid composition without a Water Quality Scanner: Disabled by default.
+[*]Hide components that round to 0.00%: Enabled by default; only affects plain-text mode.
+[*]Automatically replace depleted filters: Enabled by default.
+[*]Automatically replace depleted Tough Cotton Fabric: Enabled by default.
+[*]Show filter durability in the hover panel: Enabled by default.
+[*]Automatically update water quality labels after pouring: Enabled by default.
+[*]Tint water quality labels by tier: Enabled by default.
+[*]Show water details (quality title and component rows): Enabled by default; turning it off hides the whole water section.
+[*]Sort components by share, highest first: Enabled by default.
+[*]Fill containers from the faucet in one go: Enabled by default.
+[*]Pull water into an empty container when it is dropped on a filled one: Enabled by default.
+[*]Exclude filters below the durability threshold: Disabled by default; when enabled, the default threshold is 200, adjustable from 0 to 600.
+[/list]

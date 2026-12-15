@@ -22,6 +22,8 @@
   <data name="CargoPerDive" xml:space="preserve"><value>Gain per successful dive</value></data>
   <data name="CargoLimit" xml:space="preserve"><value>Capacity limit</value></data>
   <data name="AutoPickup" xml:space="preserve"><value>Auto pickup</value></data>
+  <data name="HarvestBonus" xml:space="preserve"><value>Harvest bonus</value></data>
+  <data name="InstantCrabTraps" xml:space="preserve"><value>Instant crab traps</value></data>
   <data name="PickupRadius" xml:space="preserve"><value>Pickup radius</value></data>
   <data name="HealthBars" xml:space="preserve"><value>Fish health bars</value></data>
   <data name="HealthRange" xml:space="preserve"><value>Display range</value></data>
@@ -29,6 +31,7 @@
   <data name="HealthLimit" xml:space="preserve"><value>Max visible bars</value></data>
   <data name="RecipeUpgrade" xml:space="preserve"><value>Quick recipe upgrade</value></data>
   <data name="AutoSupply" xml:space="preserve"><value>Quick auto-supply</value></data>
+  <data name="NoMealTrash" xml:space="preserve"><value>No trash after meals</value></data>
   <data name="ShortcutToggle" xml:space="preserve"><value>Open or close settings</value></data>
   <data name="ShortcutEdit" xml:space="preserve"><value>Change shortcut</value></data>
   <data name="ShortcutCapture" xml:space="preserve"><value>Press a key or Esc to cancel</value></data>
@@ -44,9 +47,9 @@
   <data name="HelpMaxStars" xml:space="preserve"><value>Prior captures before a fixed three-star result</value></data>
   <data name="HelpCargoGain" xml:space="preserve"><value>Extra kilograms per successful dive</value></data>
   <data name="HelpCargoLimit" xml:space="preserve"><value>Caps future growth as a percent of native capacity</value></data>
-  <data name="RestaurantWorkflow" xml:space="preserve"><value>Open the sushi bar menu to use these actions</value></data>
+  <data name="RestaurantWorkflow" xml:space="preserve"><value>Open the sushi bar or Jungle restaurant menu first</value></data>
   <data name="EnableAutoSupply" xml:space="preserve"><value>Enable auto-supply</value></data>
-  <data name="OpenRestaurantMenu" xml:space="preserve"><value>Open the sushi bar menu first</value></data>
+  <data name="OpenRestaurantMenu" xml:space="preserve"><value>Open the sushi bar or Jungle restaurant menu first</value></data>
   <data name="SupplyNoChange" xml:space="preserve"><value>No eligible dishes changed</value></data>
   <data name="SupplyChanged" xml:space="preserve"><value>Auto-supply enabled for {0} dish(es)</value></data>
   <data name="CloseRestaurantPopup" xml:space="preserve"><value>Close the open restaurant popup first</value></data>
@@ -59,9 +62,34 @@
   <data name="FishNoticePlusOne" xml:space="preserve"><value>Next catch: +1 star (max 3★)</value></data>
   <data name="FishNoticeThree" xml:space="preserve"><value>Next catch: fixed 3 stars</value></data>
   <data name="UpgradeUnavailable" xml:space="preserve"><value>Dish upgrades are currently unavailable</value></data>
-  <data name="ProgressSaveFailed" xml:space="preserve"><value>Could not write mod progress · Will retry on the next save</value></data>
+  <data name="ProgressSaveFailed" xml:space="preserve"><value>Could not write mod progress · Will retry automatically</value></data>
   <data name="UpgradeAllRunning" xml:space="preserve"><value>Upgrading dishes…</value></data>
   <data name="UpgradeAllNone" xml:space="preserve"><value>No dishes can be upgraded with the available ingredients</value></data>
   <data name="FeaturesUnavailable" xml:space="preserve"><value>Some mod features failed to load · See the mod log</value></data>
   <data name="HealthRefreshFps" xml:space="preserve"><value>Refresh rate (FPS)</value></data>
+  <data name="TabSwim" xml:space="preserve"><value>Swim</value></data>
+  <data name="SwimEnabled" xml:space="preserve"><value>Swim speed boost</value></data>
+  <data name="SwimPerDive" xml:space="preserve"><value>Growth per dive</value></data>
+  <data name="SwimCap" xml:space="preserve"><value>Maximum bonus</value></data>
+  <data name="SwimCurrent" xml:space="preserve"><value>Current bonus: {0:0.#}%</value></data>
+  <data name="TabFishSchools" xml:space="preserve"><value>Fish schools</value></data>
+  <data name="FishSchoolVariety" xml:space="preserve"><value>Fish school variety</value></data>
+  <data name="VisitingSchoolChance" xml:space="preserve"><value>Visiting school chance</value></data>
+  <data name="ExtraSchoolChance" xml:space="preserve"><value>Extra local school chance</value></data>
+  <data name="FishSchoolScope" xml:space="preserve"><value>Daytime Blue Hole shallows and mid-depths. Each eligible spawn point rolls once per dive.</value></data>
+  <data name="FishSchoolNotice" xml:space="preserve"><value>Show notice when diving</value></data>
+  <data name="FishSchoolActive" xml:space="preserve"><value>Fish school variety active: local +{0}% / cross-layer +{1}%</value></data>
+  <data name="FishSchoolActiveDetail" xml:space="preserve"><value>Extra schools only use fish already loaded in this area.</value></data>
+  <data name="AmmoOverflow" xml:space="preserve"><value>Ammo boxes can exceed the cap</value></data>
+  <data name="Multiplier" xml:space="preserve"><value>x{0:0.0}</value></data>
+  <data name="TabJungle" xml:space="preserve"><value>Jungle</value></data>
+  <data name="JungleTimeExtension" xml:space="preserve"><value>Extend Jungle time</value></data>
+  <data name="JungleFilterRecovery" xml:space="preserve"><value>Idle filter recovery</value></data>
+  <data name="BeetleBattleHint" xml:space="preserve"><value>Beetle battle move hint</value></data>
+  <data name="BeetleEnemyMove" xml:space="preserve"><value>Opponent move</value></data>
+  <data name="BeetleCounterMove" xml:space="preserve"><value>Recommended counter</value></data>
+  <data name="BeetleDefense" xml:space="preserve"><value>Paper (Defense)</value></data>
+  <data name="BeetleHornAttack" xml:space="preserve"><value>Scissors (Horn Attack)</value></data>
+  <data name="BeetleRush" xml:space="preserve"><value>Rock (Rush)</value></data>
+  <data name="JungleFilterScope" xml:space="preserve"><value>After 2 seconds in clean water, restore 1% per second.</value></data>
 </root>

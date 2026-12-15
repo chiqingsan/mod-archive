@@ -1,9 +1,9 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Mod>
   <ID>chiqingsan.WaterTankLevel</ID>
   <Name>储水罐贴图优化</Name>
   <Author>chiqingsan</Author>
-  <ModVersion>1.1.6</ModVersion>
+  <ModVersion>1.1.7</ModVersion>
   <GameVersions>
     <Version>0.46D</Version>
   </GameVersions>
@@ -11,7 +11,5 @@
   <Assemblies>
     <Assembly>WaterTankLevel.dll</Assembly>
   </Assemblies>
-  <Capabilities>
-    <Capability>reflection-external</Capability>
-  </Capabilities>
+  <Capabilities />
 </Mod>

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dave QoL Pack 0.3.108 · Nexus Mods</title>
+<style>
+  * { box-sizing: border-box; }
+  body { max-width: 920px; margin: 0 auto; padding: 32px 22px; background: #101b24; color: #eef3f7; font: 16px/1.65 system-ui, sans-serif; }
+  h1, h2, h3 { line-height: 1.25; }
+  h2 { margin-top: 2em; }
+  a { color: #8ed9f7; }
+  figure { margin: 1.4em 0; }
+  figure img { display: block; width: auto; max-width: 100%; max-height: 650px; object-fit: contain; border-radius: 8px; }
+  figcaption { margin-top: .55em; color: #bad0df; }
+  code { overflow-wrap: anywhere; }
+  hr { border: 0; border-top: 1px solid #365160; margin: 2em 0; }
+</style>
+<h1>Dave QoL Pack 0.3.108</h1>
+
+<article id="description">
+<section lang="en">
+  <h2>English</h2>
+  <details>
+    <summary>Nexus publishing fields</summary>
+    <h4>Short summary</h4>
+    <p id="summary">Diving, restaurant and Jungle shortcuts in one in-game settings panel. Supports English and Simplified Chinese.</p>
+    <h4>Main file</h4>
+    <p id="file-title">Dave QoL Pack 0.3.108</p>
+    <p id="file-description">Windows Steam. Requires BepInEx 6 Unity IL2CPP (x64). Extract to the game folder.</p>
+  </details>
+  <p lang="en">Press <strong>F6</strong> to open Dave QoL Pack’s in-game settings. Adjust diving, restaurant and <em>In the Jungle</em> options, or change the hotkey under Controls. The panel follows the game language, using Simplified Chinese for Chinese game settings and English otherwise.</p>
+  <h3>Fishing and diving</h3>
+  <figure>
+    <img src="Screenshots/01-Fishing-and-crab-traps.png" alt="Fishing stars and instant crab trap settings">
+    <figcaption>Fishing stars settings with custom thresholds of 5 and 20 catches.</figcaption>
+  </figure>
+  <h4>Fishing stars and crab traps</h4>
+  <p lang="en">Catch progress is tracked per save and per collection entry. By default, after 8 catches, future eligible catches get an extra star. After 24, they reach three stars. Adjust both thresholds or show catch progress on screen. With Instant Crab Traps enabled, placed traps are ready to collect immediately.</p>
+  <p>
+    <a href="https://staticdelivery.nexusmods.com/mods/5722/images/79/79-1795095284-1910957038.png">Previous fishing settings screenshot</a>
+  </p>
+  <h4>Fish schools and health bars</h4>
+  <p lang="en">In the daytime Blue Hole shallows and mid-depths, eligible spawn points can add local schools or schools from other depths. Set the two chances independently. Fish you damage can show health bars with adjustable range, duration, count and refresh rate.</p>
+  <p>
+    <a href="https://staticdelivery.nexusmods.com/mods/5722/images/79/79-1795091965-1546681201.png">Previous diving features screenshot</a>
+  </p>
+  <h4>Cargo, swim speed and auto pickup</h4>
+  <p lang="en">Successfully completing dives builds carrying capacity and underwater swim speed. The defaults are +2 kg per dive up to 200% of base cargo capacity, and +1 percentage point of swim speed up to a 50% bonus. Cargo changes apply on the next dive. Auto Pickup collects eligible loose items within an adjustable radius.</p>
+  <h4>Harvest bonuses and ammo</h4>
+  <p lang="en">Harvest Bonus gives qualifying seaweed, ore and sea urchin harvests a 30% chance to yield one extra item. Each success rolls again until a miss. It covers gemstone ores such as topaz and supported mining spots in the Jungle lake. With Ammo Overflow enabled, ammo boxes can add rounds above the normal cap, and underwater weapon upgrades carry those extra rounds forward.</p>
+  <h3>Restaurant</h3>
+  <h4>Batch recipe upgrades</h4>
+  <figure>
+    <img src="Screenshots/02-Jungle-batch-upgrade.png" alt="Batch upgrade button on the Jungle recipe screen">
+    <figcaption>The batch upgrade button on the Jungle recipe screen.</figcaption>
+  </figure>
+  <p lang="en">Use the button on the recipe screen at Bancho Sushi or the Jungle restaurant to upgrade eligible recipes in one batch. Upgrades consume the usual ingredients.</p>
+  <h4>Batch Auto Supply</h4>
+  <figure>
+    <img src="Screenshots/03-Jungle-auto-supply.png" alt="Auto Supply enabled for four Jungle menu dishes">
+    <figcaption>Auto Supply enabled for four dishes on today’s menu.</figcaption>
+  </figure>
+  <p lang="en">Enable the game’s Auto Supply option for eligible dishes already on today’s menu. The optional No Trash After Meals setting skips random table cleanup in the sushi bar.</p>
+  <h3>In the Jungle</h3>
+  <figure>
+    <img src="Screenshots/04-Beetle-battle-hint.png" alt="Beetle battle shows the opponent’s move and suggested counter">
+    <figcaption>The beetle battle hint shows the opponent’s move and a suggested counter.</figcaption>
+  </figure>
+  <ul>
+    <li lang="en">
+      <strong>Jungle time.</strong> Extend the natural day and night by up to 100%, with a 30% default. Restaurant service keeps its normal schedule.</li>
+    <li lang="en">
+      <strong>Filter recovery.</strong> In clean water in the Jungle lake, the filter begins recovering after 2 seconds at 1% of its maximum durability per second.</li>
+    <li lang="en">
+      <strong>Beetle battle hints.</strong> See the opponent’s move and a suggested counter before choosing your own move.</li>
+  </ul>
+  <h3>Installation and updates</h3>
+  <ol>
+    <li>Install BepInEx 6 Unity IL2CPP for Windows x64. The author uses <strong>6.0.0-be.793</strong> with Steam build <strong>26581443</strong>. <a href="https://www.nexusmods.com/davethediver/mods/80">BepInEx download</a>
+    </li>
+    <li>Start the game once with BepInEx, then close it. Extract the ZIP next to <code>DaveTheDiver.exe</code> and keep the folder structure. Replace the files at the same paths when updating.</li>
+    <li>Launch the game and press <strong>F6</strong> to open the settings.</li>
+  </ol>
+  <p lang="en">To uninstall, remove <code>BepInEx/plugins/DaveQoLPack/</code>. Keep <code>BepInEx/config/local.dave.qol.cfg</code> and <code>BepInEx/data/local.dave.qol/</code> if you plan to reinstall and want to retain your settings and mod progress.</p>
+  <p>AI assisted with writing and translating this page.</p>
+</section>
+
+<hr>
+
+<section lang="zh-Hans">
+  <h2>简体中文</h2>
+  <details>
+    <summary>Nexus 发布字段</summary>
+    <h4>简短简介</h4>
+    <p id="summary-zh">捕鱼升星、采集增产、餐厅快捷操作和丛林辅助，集中在游戏内设置面板。支持简体中文和英文。</p>
+    <h4>主文件</h4>
+    <p id="file-title-zh">戴夫便利功能包 0.3.108</p>
+    <p id="file-description-zh">适用于 Windows Steam，需 BepInEx 6 Unity IL2CPP（x64）。解压到游戏根目录。</p>
+  </details>
+  <p>按 <strong>F6</strong> 打开戴夫便利功能包，在游戏内调整潜水、餐厅和丛林功能。可在「快捷键」页改键。游戏语言为中文时显示简体中文，其余语言显示英文。</p>
+  <h3>捕鱼和潜水</h3>
+  <figure>
+    <img src="Screenshots/01-Fishing-and-crab-traps.png" alt="捕鱼升星页面与捕蟹笼即时完成开关">
+    <figcaption>捕鱼升星页。图中的 5 / 20 是自定义门槛。</figcaption>
+  </figure>
+  <h4>捕鱼升星与捕蟹笼</h4>
+  <p>按存档、按图鉴条目累计捕获次数。默认累计 8 次后，后续符合条件的捕获额外加一星。累计 24 次后，后续符合条件的捕获固定三星。两档门槛可调，也可显示捕捉进度。开启「捕蟹笼即时完成」后，放好的笼子可以立即收取。</p>
+  <p>
+    <a href="https://staticdelivery.nexusmods.com/mods/5722/images/79/79-1795095284-1910957038.png">原有捕鱼设置截图</a>
+  </p>
+  <h4>鱼群与鱼类血条</h4>
+  <p>白天的蓝洞浅水和中层可在符合条件的点位生成额外本地鱼群或异区鱼群，两种概率分别可调。戴夫伤到鱼后可显示血条，支持调整距离、时长、数量和刷新率。</p>
+  <p>
+    <a href="https://staticdelivery.nexusmods.com/mods/5722/images/79/79-1795091965-1546681201.png">原有潜水功能截图</a>
+  </p>
+  <h4>承重、游泳与自动拾取</h4>
+  <p>成功结算潜水后可以提高承重和水下游速。默认每次承重 +2 kg，总容量上限为基础承重的 200%。游速默认每次增加 1 个百分点，最多加成 50%。承重在下次潜水时生效。自动拾取可收集范围内符合条件的散落物，拾取距离可调。</p>
+  <h4>采集增产与弹药</h4>
+  <p>「随机增加采集数量」让符合条件的海藻、矿石和海胆在采集时有 30% 概率多产出 1 个，命中就继续判定，直到未命中。覆盖黄玉等宝石矿，以及符合条件的丛林湖矿点。开启弹药溢出后，弹药箱可把弹量加到上限以上，水下升级武器时会保留溢出的弹药。</p>
+  <h3>餐厅</h3>
+  <h4>一键强化</h4>
+  <figure>
+    <img src="Screenshots/02-Jungle-batch-upgrade.png" alt="丛林餐厅菜谱底部的一键强化按钮">
+    <figcaption>丛林餐厅菜谱页底部的「一键强化」。</figcaption>
+  </figure>
+  <p>在番长寿司或丛林餐厅的菜谱页使用「一键强化」，批量升级符合条件的料理，每次升级照常消耗食材。</p>
+  <h4>一键自动供应</h4>
+  <figure>
+    <img src="Screenshots/03-Jungle-auto-supply.png" alt="丛林餐厅今日菜单，一次为四道菜开启自动供应">
+    <figcaption>「今日菜单」里一次为四道已上架料理开启自动供应。</figcaption>
+  </figure>
+  <p>在「今日菜单」给已上架且符合条件的菜品批量开启自动供应。开启「用餐后无需清理」可跳过寿司店客人随机留下的餐桌垃圾，剧情指定的清理事件照常进行。</p>
+  <h3>丛林</h3>
+  <figure>
+    <img src="Screenshots/04-Beetle-battle-hint.png" alt="甲虫对战显示对方出招和推荐应对">
+    <figcaption>甲虫对战选招时显示对方出招和推荐应对。</figcaption>
+  </figure>
+  <ul>
+    <li>
+      <strong>丛林时间延长。</strong> 白天与夜晚的自然走时可延长 0%～100%，默认 30%。营业时长按原版计算。</li>
+    <li>
+      <strong>过滤器闲置恢复。</strong> 在丛林湖清水区待满 2 秒后，每秒恢复过滤器耐久上限的 1%。</li>
+    <li>
+      <strong>甲虫出招提示。</strong> 选招时提前显示对手本回合的招式和推荐应对，由你手动确认。</li>
+  </ul>
+  <h3>安装与更新</h3>
+  <ol>
+    <li>在 Windows x64 安装 BepInEx 6 Unity IL2CPP。作者使用 <strong>6.0.0-be.793</strong> 和 Steam Build <strong>26581443</strong>。 <a href="https://www.nexusmods.com/davethediver/mods/80">BepInEx 下载</a>
+    </li>
+    <li>用 BepInEx 启动游戏一次后退出。把本 Mod 的 ZIP 解压到 <code>DaveTheDiver.exe</code> 所在目录，保留文件夹结构。更新时覆盖同路径的文件。</li>
+    <li>启动游戏后按 <strong>F6</strong> 打开设置。</li>
+  </ol>
+  <p>卸载时移除 <code>BepInEx/plugins/DaveQoLPack/</code>。重装时可保留 <code>BepInEx/config/local.dave.qol.cfg</code> 和 <code>BepInEx/data/local.dave.qol/</code>，以保留设置和模组进度。</p>
+  <p>本页文案撰写和翻译使用了 AI 辅助。</p>
+</section>
+</article>

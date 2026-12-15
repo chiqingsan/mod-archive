@@ -17,23 +17,31 @@ public sealed class Core : IMod
         try
         {
             var category = ModConfig.For(manifest.ID);
-            ShowWaterComposition = category.Define("ShowWaterComposition", true, "AquaSense", () => "显示水质详情");
-            ShowCompositionWithoutScanner = category.Define("ShowCompositionWithoutScanner", false, "AquaSense", () => "无需水质扫描仪查看液体成分");
-            ShowCompositionBars = category.Define("ShowCompositionBars", true, "AquaSense", () => "用彩色进度条显示成分占比");
-            HideZeroComponents = category.Define("HideZeroComponents", true, "AquaSense", () => "隐藏四舍五入后为 0.00% 的成分");
-            AutoReplaceFilters = category.Define("AutoReplaceFilters", true, "AquaSense", () => "滤芯耗尽后自动更换");
-            AutoReplaceCloth = category.Define("AutoReplaceCloth", true, "AquaSense", () => "韧棉织物耗尽后自动更换");
-            ShowFilterDurability = category.Define("ShowFilterDurability", true, "AquaSense", () => "悬浮面板显示滤芯耐久");
-            AutoUpdateWaterLabels = category.Define("AutoUpdateWaterLabels", true, "AquaSense", () => "倒水后自动更新水质标签");
-            HighlightWaterQuality = category.Define("HighlightWaterQuality", true, "AquaSense", () => "给水质标签添加文字颜色");
-            SortCompositionByAmount = category.Define("SortCompositionByAmount", true, "AquaSense", () => "成分按占比从高到低排序");
-            MinFilterDurabilityEnabled = category.Define("MinFilterDurabilityEnabled", false, "AquaSense", () => "耐久度以下的过滤器不参与更换");
-            MinFilterDurability = category.Define("MinFilterDurability", 200, "AquaSense", () => "最低耐久度", 0, 600, () => "只有耐久度不低于此值的过滤器才会被自动换上");
+            ShowWaterComposition = category.Define("ShowWaterComposition", true, "AquaSense", () => SettingsText("显示水质详情", "Show water quality details"));
+            ShowCompositionWithoutScanner = category.Define("ShowCompositionWithoutScanner", false, "AquaSense", () => SettingsText("无需水质扫描仪查看液体成分", "View liquid composition without a scanner"));
+            ShowCompositionBars = category.Define("ShowCompositionBars", true, "AquaSense", () => SettingsText("用彩色进度条显示成分占比", "Show composition bars"));
+            HideZeroComponents = category.Define("HideZeroComponents", true, "AquaSense", () => SettingsText("隐藏四舍五入后为 0.00% 的成分", "Hide components rounded to 0.00%"));
+            AutoReplaceFilters = category.Define("AutoReplaceFilters", true, "AquaSense", () => SettingsText("滤芯耗尽后自动更换", "Auto-replace depleted filters"));
+            AutoReplaceCloth = category.Define("AutoReplaceCloth", true, "AquaSense", () => SettingsText("韧棉织物耗尽后自动更换", "Auto-replace depleted Kotton Fabric"));
+            ShowFilterDurability = category.Define("ShowFilterDurability", true, "AquaSense", () => SettingsText("悬浮面板显示滤芯耐久", "Show filter durability in tooltips"));
+            AutoUpdateWaterLabels = category.Define("AutoUpdateWaterLabels", true, "AquaSense", () => SettingsText("倒水后自动更新水质标签", "Update water quality labels after pouring"));
+            FillFromFaucet = category.Define("FillFromFaucet", true, "AquaSense", () => SettingsText("水龙头一次接满容器", "Fill containers completely from faucets"));
+            PourIntoEmptyContainer = category.Define("PourIntoEmptyContainer", true, "AquaSense", () => SettingsText("空容器拖到水容器上时反向装水", "Fill by dragging empty onto filled containers"));
+            HighlightWaterQuality = category.Define("HighlightWaterQuality", true, "AquaSense", () => SettingsText("给水质标签添加文字颜色", "Color water quality labels"));
+            SortCompositionByAmount = category.Define("SortCompositionByAmount", true, "AquaSense", () => SettingsText("成分按占比从高到低排序", "Sort components by proportion"));
+            MinFilterDurabilityEnabled = category.Define("MinFilterDurabilityEnabled", false, "AquaSense", () => SettingsText("耐久度以下的过滤器不参与更换", "Require minimum spare filter durability"));
+            MinFilterDurability = category.Define("MinFilterDurability", 200, "AquaSense", () => SettingsText("最低耐久度", "Minimum durability"), 0, 600, () => SettingsText("只有耐久度不低于此值的过滤器才会被自动换上", "Only replacements with at least this much durability will be used. Also applies to Kotton Fabric."));
         }
         catch (Exception ex)
         {
             Log.Warning($"Preference initialization failed: {ex.Message}");
         }
+    }
+
+    private static string SettingsText(string chinese, string english)
+    {
+        return LocHelper.GetCurrentLocaleCode()?.StartsWith("zh", StringComparison.OrdinalIgnoreCase) == true
+            ? chinese : english;
     }
 
     private GameObject? _runner;
@@ -72,12 +80,22 @@ public sealed class Core : IMod
                 Type.EmptyTypes, nameof(Hooks.AfterLoadGame));
             Patch(harmony, typeof(WaterHelper), nameof(WaterHelper.HandleFilter),
                 new[] { typeof(string), typeof(int), typeof(GameItem), typeof(GameItem) }, nameof(Hooks.AfterFilter));
+            PatchPrefix(harmony, typeof(WaterHelper), nameof(WaterHelper.AddWater),
+                new[]
+                {
+                    typeof(GameItem), typeof(int), typeof(int), typeof(bool), typeof(int), typeof(int), typeof(bool)
+                }, nameof(Hooks.BeforeAddWater));
+            PatchPrefix(harmony, typeof(WaterHelper), nameof(WaterHelper.TransferLiquid),
+                new[] { typeof(GameItem), typeof(GameItem) }, nameof(Hooks.BeforeTransferLiquid));
+
             Patch(harmony, typeof(GameItem), nameof(GameItem.AddParent),
                 new[] { typeof(GraphNodeStorage) }, nameof(Hooks.AfterItemParentChanged));
             Patch(harmony, typeof(GameItem), nameof(GameItem.RemoveParent),
                 new[] { typeof(GraphNodeStorage) }, nameof(Hooks.AfterItemParentChanged));
             Patch(harmony, typeof(TextMeshProUGUI), "GenerateTextMesh",
                 Type.EmptyTypes, nameof(Hooks.AfterTooltipTextMesh));
+            PatchPrefix(harmony, typeof(LabelerHelper), nameof(LabelerHelper.HandleLine),
+                new[] { typeof(RichTextBuilder), typeof(ItemFeature) }, nameof(Hooks.BeforeLabelerLine));
         }
         catch (Exception ex)
         {
@@ -137,6 +155,10 @@ public sealed class Core : IMod
 
     internal static ConfigEntry<bool>? AutoUpdateWaterLabels { get; private set; }
 
+    internal static ConfigEntry<bool>? FillFromFaucet { get; private set; }
+
+    internal static ConfigEntry<bool>? PourIntoEmptyContainer { get; private set; }
+
     internal static ConfigEntry<bool>? HighlightWaterQuality { get; private set; }
 
     internal static ConfigEntry<bool>? SortCompositionByAmount { get; private set; }
@@ -156,11 +178,23 @@ public sealed class Core : IMod
         Type[] argumentTypes,
         string postfixName)
     {
-        var original = AccessTools.Method(type, methodName, argumentTypes)
-            ?? throw new MissingMethodException(type.FullName, methodName);
-        var postfix = AccessTools.Method(typeof(Hooks), postfixName)
-            ?? throw new MissingMethodException(typeof(Hooks).FullName, postfixName);
-        harmony.Patch(original, postfix: new HarmonyMethod(postfix));
+        // 目标 Type 来自参数，交给 AccessTools.Method 会被模组扫描器判为
+        // reflection-external（2026-12-10 起拒绝加载），改用官方 ModReflect。
+        var original = ModReflect.Target(type, methodName, argumentTypes);
+        var postfix = ModReflect.Target(typeof(Hooks), postfixName);
+        harmony.Patch(original, postfix: new HarmonyMethod((MethodInfo)postfix));
+    }
+
+    private static void PatchPrefix(
+        HarmonyLib.Harmony harmony,
+        Type type,
+        string methodName,
+        Type[] argumentTypes,
+        string prefixName)
+    {
+        var original = ModReflect.Target(type, methodName, argumentTypes);
+        var prefix = ModReflect.Target(typeof(Hooks), prefixName);
+        harmony.Patch(original, prefix: new HarmonyMethod((MethodInfo)prefix));
     }
 
 }
@@ -217,7 +251,9 @@ internal static class ConfigPanel
             return true;
         }
 
-        var target = AccessTools.Method(typeof(ModConfigWindow), "BuildEntry",
+        // 不直接调用 AccessTools/System.Reflection：目标类型来自游戏程序集，
+        // 模组扫描器会把这种调用判为 reflection-external。改用游戏官方 ModReflect。
+        var target = ModReflect.Target(typeof(ModConfigWindow), "BuildEntry",
             new[] { typeof(CustomUIBuilder), typeof(ModConfig), typeof(ConfigEntry) });
         if (target == null)
         {
@@ -237,9 +273,9 @@ internal static class ConfigPanel
             }
 
             _harmony = new HarmonyLib.Harmony(HarmonyId);
-            var prefix = AccessTools.Method(typeof(ConfigPanel), nameof(BuildEntryPrefix))
+            var prefix = ModReflect.Target(typeof(ConfigPanel), nameof(BuildEntryPrefix))
                 ?? throw new MissingMethodException(typeof(ConfigPanel).FullName, nameof(BuildEntryPrefix));
-            _harmony.Patch(target, prefix: new HarmonyMethod(prefix));
+            _harmony.Patch(target, prefix: new HarmonyMethod((MethodInfo)prefix));
             _installed = true;
             Core.Log?.Log("已接管设置面板渲染：滑条实时显示数值");
             return true;
@@ -345,6 +381,7 @@ internal static class Hooks
     private const int MaintenanceStepsPerFrame = 64;
     private const float FullScanIntervalSeconds = 30f;
     private const float EmptyCacheRetrySeconds = 5f;
+    private const float RetryFilterRecoverySeconds = 2f;
 
     // FILTER_SIZE_TAG of the vanilla water filter (game data 0.46D). Only used
     // when the prototype's tag cannot be read for some reason.
@@ -352,8 +389,9 @@ internal static class Hooks
 
     // Fallback for the preference value when the entry could not be created.
     private const int DefaultMinFilterDurability = 200;
-    private static readonly FieldInfo GridItems = typeof(GameGridInventory).GetField("items", BindingFlags.Instance | BindingFlags.NonPublic)!;
-    private static readonly FieldInfo ScrollItems = typeof(GameGridScrollableInventory).GetField("items", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+    // ItemFeature.category of the water purity label the game shows on containers.
+    private const string WaterPurityCategory = "CATEGORY_WATER_PURITY";
     private static List<(GameItem Item, GameInventory Inventory)>[] FilterCache = { new(), new(), new() };
     private static List<(GameItem Item, GameInventory Inventory)>[] ClothCache = { new() };
     private static readonly Queue<GameItem> PendingFilters = new();
@@ -370,7 +408,16 @@ internal static class Hooks
     private static IEnumerator<object?>? _maintenance;
     private static Func<bool>? _retryFilterRecovery;
     private static int _lastTooltipFrame = -1;
-    private static readonly Dictionary<(RichTextBuilder Builder, GameItem Item), (int Index, object Slice)> TooltipSections = new();
+    private static RichTextBuilder? _lastTooltipBuilder;
+    private static GameItem? _lastTooltipItem;
+
+    // Cost report: silent while the tooltip stays cheap, one line every ten
+    // seconds once it starts eating frame time.
+    private static long _tooltipBuildCount;
+    private static double _tooltipBuildMs;
+    private static float _nextTooltipReportAt;
+    private static long _measureMisses;
+    private static long _measureResets;
     private static int _lastLabelFrame = -1;
     private static GameItem? _lastLabelItem;
     private static bool _vanillaFilterIdentityLoaded;
@@ -431,19 +478,86 @@ internal static class Hooks
 
     public static void AfterLiquidTransfer(GameItem __0, GameItem __1)
     {
+        InvalidateAnalysis();
         TryAutoLabel(__0);
         TryAutoLabel(__1);
     }
 
     public static void AfterLiquidPour(GameItem __0, GameItem __1)
     {
+        InvalidateAnalysis();
         TryAutoLabel(__0);
         TryAutoLabel(__1);
     }
 
+    // The tap hands out a hard-coded 10 L: AddWater(..., 9999999, useRange: true).
+    // Passing -1 makes AddWater fill whatever room the container still has, which is
+    // what a tap should do for anything bigger than ten litres. Only that literal
+    // amount on the useRange path is rewritten, so every other caller keeps its
+    // requested volume.
+    private const int FaucetFillAmount = 9999999;
+
+    public static void BeforeAddWater(GameItem __0, ref int __2, bool __3)
+    {
+        if (Core.FillFromFaucet is not { Value: true })
+            return;
+        if (!__3 || __2 != FaucetFillAmount)
+            return;
+        if (__0 == null || !__0.IsTag("LIQUID_CONTAINER_TAG"))
+            return;
+        __2 = -1;
+    }
+
+    // Dragging an empty container onto a filled one runs the source's pour handler
+    // with the empty side as the source, so vanilla transfers nothing. swap the
+    // direction once, before the guard clauses inside TransferLiquid return early.
+    public static bool BeforeTransferLiquid(GameItem __0, GameItem __1)
+    {
+        if (Core.PourIntoEmptyContainer is not { Value: true })
+            return true;
+        if (__0 == null || __1 == null || ReferenceEquals(__0, __1))
+            return true;
+        try
+        {
+            if (!__0.IsTag("LIQUID_CONTAINER_TAG") || !__1.IsTag("LIQUID_CONTAINER_TAG"))
+                return true;
+
+            // The dropper branch of the pour handler already pulls from the target;
+            // reversing here would cancel that out.
+            if (__0.IsTag("LIQUID_CONTAINER_DROPPER_TAG"))
+                return true;
+
+            if (!WaterHelper.IsEmpty(__0) || WaterHelper.IsEmpty(__1))
+                return true;
+        }
+        catch (Exception ex)
+        {
+            Core.Log?.Warning($"Cannot inspect pour direction: {ex.Message}");
+            return true;
+        }
+
+        // The nested call sees a filled source and runs the original method.
+        // Keep it inside a guard: if the target disappeared between the probe and
+        // the call, letting that exception escape the prefix would abort the drag.
+        try
+        {
+            WaterHelper.TransferLiquid(__1, __0);
+        }
+        catch (Exception ex)
+        {
+            Core.Log?.Warning($"Cannot pour into the empty container: {ex.Message}");
+            return true;
+        }
+        return false;
+    }
+
     public static void AfterFilter(GameItem __3)
     {
-        if (__3 == null || !__3.IsTag("WATER_FILTER") ||
+        if (__3 == null)
+            return;
+        // The filter just changed the liquid composition; re-probe on the next tooltip.
+        InvalidateAnalysis();
+        if (!__3.IsTag("WATER_FILTER") ||
             DurabilityHelper.GetRealDurability(__3) > 0)
             return;
         if (IsInExcludedFilterHost(__3))
@@ -472,47 +586,119 @@ internal static class Hooks
         if (PendingFilterSet.Add(filter)) PendingFilters.Enqueue(filter);
     }
 
+    // A tooltip is rebuilt about twenty times a second, and every build used to walk
+    // the container's liquid tags from scratch: the purity probe, the display name,
+    // the quality tier and the composition rows each scanned them again. Collecting
+    // the answer once and reusing it for a fifth of a second keeps the numbers fresh
+    // as far as the eye can tell - a liquid level does not visibly change in 200 ms -
+    // while cutting the work by an order of magnitude. A different container misses
+    // the cache immediately, so sweeping the pointer across a shelf never shows a
+    // neighbour's numbers.
+    private sealed class WaterAnalysis
+    {
+        // Identity only, never the reference: this static cache would otherwise pin
+        // the last hovered container (and whatever its graph still points at) for
+        // the rest of the session, even after the item is destroyed.
+        public int SourceId;
+        public double TakenAt;
+        public bool Filled;
+        public int Purity;
+        public string Label = string.Empty;
+        public int QualityIndex = -1;
+        public List<CompositionRowData> Rows = new();
+        public string LiquidColor = string.Empty;
+    }
+
+    private const double AnalysisLifetime = 0.2d;
+    private static WaterAnalysis? _analysis;
+
+    private static WaterAnalysis GetWaterAnalysis(GameItem item)
+    {
+        // Double precision keeps the 200 ms window from drifting once the session
+        // has been running long enough for float seconds to lose resolution.
+        var now = Time.realtimeSinceStartupAsDouble;
+        var sourceId = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(item);
+        var cached = _analysis;
+        if (cached != null && cached.SourceId == sourceId &&
+            now - cached.TakenAt < AnalysisLifetime)
+            return cached;
+
+        var analysis = new WaterAnalysis { SourceId = sourceId, TakenAt = now };
+        try
+        {
+            analysis.Filled = IsFilledWaterContainer(item);
+            if (analysis.Filled)
+            {
+                analysis.Purity = WaterHelper.GetWaterPurity(item);
+                analysis.Label = GetWaterLabel(item);
+                analysis.QualityIndex = GetWaterQualityIndex(item, analysis.Filled, analysis.Purity);
+                analysis.Rows = BuildCompositionRows(item);
+                if (analysis.Rows.Count == 0)
+                    analysis.LiquidColor = WaterHelper.GetLiquidContainerColor(item);
+            }
+        }
+        catch (Exception ex)
+        {
+            Core.Log?.Warning($"Water analysis failed for {item.identifier}: {ex.Message}");
+        }
+
+        _analysis = analysis;
+        return analysis;
+    }
+
+    // Liquid moved or a filter ran: the probe is stale even when the 200 ms window
+    // has not elapsed yet. Dropping it keeps the tooltip (and the labeler line's
+    // quality color) in step with the container right after a pour.
+    private static void InvalidateAnalysis()
+    {
+        _analysis = null;
+    }
+
     private static void AppendScanTooltip(RichTextBuilder builder, GameItem item)
     {
         if (builder == null || item == null)
             return;
 
+        // With every water section switched off nothing below can render a thing,
+        // so skip the container probe and the periodic liquid scan as well.
+        if (Core.HighlightWaterQuality is not { Value: true } &&
+            Core.ShowWaterComposition is not { Value: true } &&
+            Core.ShowFilterDurability is not { Value: true })
+            return;
+
+        var startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
             if (!IsWaterContainer(item))
                 return;
 
-            TryHighlightWaterLabelerLine(builder, item);
+            var analysis = GetWaterAnalysis(item);
 
+            // The game can build the same tooltip more than once per frame; the
+            // section is appended for the first build only.
             var frame = Time.frameCount;
-            if (_lastTooltipFrame != frame)
-            {
-                TooltipSections.Clear();
-                _lastTooltipFrame = frame;
-            }
-
-            var key = (builder, item);
-            var slices = (IList)typeof(RichTextBuilder).GetField("slices", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(builder)!;
-            if (TooltipSections.TryGetValue(key, out var section) &&
-                slices != null && section.Index < slices.Count &&
-                slices[section.Index] == section.Slice)
+            if (_lastTooltipFrame == frame &&
+                ReferenceEquals(_lastTooltipBuilder, builder) &&
+                ReferenceEquals(_lastTooltipItem, item))
                 return;
 
-            var firstSlice = slices?.Count ?? 0;
+            _lastTooltipFrame = frame;
+            _lastTooltipBuilder = builder;
+            _lastTooltipItem = item;
 
             // The water composition section needs actual liquid to describe; the
             // filter durability line does not, so an empty jug still shows it.
             if (Core.ShowWaterComposition is { Value: true } &&
                 (Core.ShowCompositionWithoutScanner is { Value: true } || HasWaterScanner()) &&
-                IsFilledWaterContainer(item))
+                analysis.Filled)
             {
-                var purity = WaterHelper.GetWaterPurity(item);
+                var purity = analysis.Purity;
                 var locale = LocHelper.GetCurrentLocaleCode();
                 var titlePrefix = IsChineseLocale(locale)
                     ? $"水质详情 ({purity})"
                     : $"Water composition ({purity})";
-                var waterLabel = GetWaterLabel(item);
-                var qualityIndex = GetWaterQualityIndex(item);
+                var waterLabel = analysis.Label;
+                var qualityIndex = analysis.QualityIndex;
                 if (Core.HighlightWaterQuality is { Value: true } && !string.IsNullOrEmpty(waterLabel))
                 {
                     // Two slices keep the prefix neutral and tint only the quality tag.
@@ -534,18 +720,45 @@ internal static class Hooks
                     AddLine(builder, title);
                 }
 
-                AppendComposition(builder, item);
+                AppendComposition(builder, analysis);
             }
 
             AppendFilterDurability(builder, item);
-            slices = (IList)typeof(RichTextBuilder).GetField("slices", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(builder)!;
-            if (slices != null && firstSlice < slices.Count)
-                TooltipSections[key] = (firstSlice, slices[firstSlice]);
         }
         catch (Exception ex)
         {
             Core.Log?.Warning($"Water tooltip failed for {item.identifier}: {ex}");
         }
+        finally
+        {
+            ReportTooltipCost(startedAt);
+        }
+    }
+
+    private static void ReportTooltipCost(long startedAt)
+    {
+        _tooltipBuildMs += (System.Diagnostics.Stopwatch.GetTimestamp() - startedAt) * 1000d /
+                           System.Diagnostics.Stopwatch.Frequency;
+        _tooltipBuildCount++;
+
+        var now = Time.unscaledTime;
+        if (now < _nextTooltipReportAt)
+            return;
+
+        _nextTooltipReportAt = now + 10f;
+        if (_tooltipBuildCount > 0 && _tooltipBuildMs >= 100d)
+        {
+            Core.Log?.Warning(
+                $"Water tooltip cost {_tooltipBuildMs:0.0} ms over {_tooltipBuildCount} builds " +
+                $"({_tooltipBuildMs / _tooltipBuildCount:0.000} ms per build, " +
+                $"{(int)Math.Round(_tooltipBuildCount / 10d)} builds/s, " +
+                $"measure miss {_measureMisses}, cache reset {_measureResets})");
+        }
+
+        _tooltipBuildMs = 0d;
+        _tooltipBuildCount = 0;
+        _measureMisses = 0;
+        _measureResets = 0;
     }
 
     private static void AppendFilterDurability(RichTextBuilder builder, GameItem container)
@@ -632,10 +845,19 @@ internal static class Hooks
         (RenderHandler.ColorPalette)0xC73E3A
     };
 
-    private static int GetWaterQualityIndex(GameItem item)
+    private static int GetWaterQualityIndex(GameItem item, bool filled, int purity)
     {
         try
         {
+            // The game's GetWaterIndex logs "Water purity does not match any known
+            // category" for any purity below its lowest tier (3500), which is what
+            // an empty container or a container holding only other liquids reports.
+            // Neither has a quality tier to show, so stop before calling it.
+            if (!filled)
+                return -1;
+            var lowestTier = WaterFeatureHelper.WATER_PURITIES[WaterFeatureHelper.WATER_PURITIES.Length - 1];
+            if (purity < lowestTier)
+                return -1;
             var index = WaterFeatureHelper.GetWaterIndex(item);
             return index >= 0 && index < WaterQualityForegroundColors.Length ? index : -1;
         }
@@ -645,66 +867,63 @@ internal static class Hooks
         }
     }
 
-    // The game's labelled-feature line ("[标签] 优质水") is appended by
-    // LabelerHelper inside GetTooltipBasic, before our postfix runs, so it is
-    // found by slice pattern instead of a Harmony patch: the localized prefix
-    // slice is directly followed by the displayed water name.
-    internal static void TryHighlightWaterLabelerLine(RichTextBuilder builder, GameItem item)
+    // The game writes the labelled-feature line ("[标签] 优质水") inside
+    // GetTooltipBasic through LabelerHelper.HandleLine. Tinting it after the fact
+    // meant walking every text slice of the finished tooltip, which was both the
+    // most expensive part of a rebuild and a reflective reach into a private
+    // nested type. Intercepting the line at its source costs one string compare
+    // and needs no reflection at all.
+    internal static bool BeforeLabelerLine(RichTextBuilder builder, ItemFeature itemFeature)
     {
-        if (builder == null || Core.HighlightWaterQuality is not { Value: true })
-            return;
+        if (builder == null || itemFeature == null)
+            return true;
+        if (Core.HighlightWaterQuality is not { Value: true })
+            return true;
 
-        var qualityIndex = GetWaterQualityIndex(item);
-        var label = GetWaterLabel(item);
-        if (string.IsNullOrEmpty(label))
-            return;
-        var colorIndex = qualityIndex >= 0 ? qualityIndex : WaterQualityForegroundColors.Length - 1;
-
+        RenderHandler.ColorPalette color;
+        RenderHandler.ColorPalette highlight;
+        string display;
         try
         {
-            var slices = (IList)typeof(RichTextBuilder).GetField("slices", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(builder)!;
-            if (slices == null)
-                return;
+            if (itemFeature.category != WaterPurityCategory)
+                return true;
 
-            var prefix = (LocHelper.GetLocalizedMechanic("mech_label_tooltip_prefix") ?? string.Empty) + " ";
-            for (var index = 0; index < slices.Count; index++)
-            {
-                var slice = slices[index];
-                if (slice == null)
-                    continue;
+            var item = itemFeature.GetParentItem();
+            if (item == null || !IsFilledWaterContainer(item))
+                return true;
 
-                var sliceType = slice.GetType();
-                if ((string?)sliceType.GetField("text")?.GetValue(slice) != prefix)
-                    continue;
+            var analysis = GetWaterAnalysis(item);
+            var label = analysis.Label;
+            if (string.IsNullOrEmpty(label))
+                return true;
 
-                for (var next = index + 1; next < slices.Count; next++)
-                {
-                    var candidate = slices[next];
-                    if (candidate == null)
-                        continue;
+            var shown = itemFeature.GetBaseCurrentDisplay();
+            if (shown == null)
+                return true;
+            display = shown.TrimEnd('\n');
+            if (display != label)
+                return true;
 
-                    var candidateType = candidate.GetType();
-                    if (candidateType.GetField("isNewLine")?.GetValue(candidate) is true)
-                        continue;
+            color = RenderHandler.ColorPalette.White;
+            if (itemFeature.IsFeatureDiscovered())
+                color = itemFeature.IsFeatureMatch()
+                    ? RenderHandler.ColorPalette.LightGreen
+                    : RenderHandler.ColorPalette.LightRed;
 
-                    var display = (string?)candidateType.GetField("text")?.GetValue(candidate);
-                    if (display == null)
-                        continue;
-
-                    if (display.TrimEnd('\n') != label)
-                        break;
-
-                    candidateType.GetField("color")?.SetValue(candidate, WaterQualityForegroundColors[colorIndex]);
-                    return;
-                }
-
-                return;
-            }
+            var colorIndex = analysis.QualityIndex >= 0
+                ? analysis.QualityIndex
+                : WaterQualityForegroundColors.Length - 1;
+            highlight = WaterQualityForegroundColors[colorIndex];
         }
         catch (Exception ex)
         {
             Core.Log?.Warning($"Water label highlight failed: {ex.Message}");
+            return true;
         }
+
+        builder.Add(LocHelper.GetLocalizedMechanic("mech_label_tooltip_prefix") + " ", color);
+        builder.AddLine(display, color: highlight);
+        return false;
     }
 
     private static void TryAutoLabel(GameItem container)
@@ -936,12 +1155,12 @@ internal static class Hooks
         return rows;
     }
 
-    private static void AppendComposition(RichTextBuilder builder, GameItem item)
+    private static void AppendComposition(RichTextBuilder builder, WaterAnalysis analysis)
     {
-        var rows = BuildCompositionRows(item);
+        var rows = analysis.Rows;
         if (rows.Count == 0)
         {
-            var color = WaterHelper.GetLiquidContainerColor(item);
+            var color = analysis.LiquidColor;
             if (!string.IsNullOrEmpty(color))
                 AddLine(builder, $"Color: {color}");
             return;
@@ -1077,14 +1296,13 @@ internal static class Hooks
             _inventoryRefreshRequested = true;
         }
 
-        if (_retryFilterRecovery != null)
+        // Retry an unfinished recovery, but do not return: a filter the game left
+        // unplaced used to stop every later scan, so a stuck recovery froze the whole
+        // pipeline. New swaps stay blocked until the old ones are back in place.
+        if (_retryFilterRecovery != null && Time.unscaledTime >= _nextMaintenanceAt)
         {
-            if (Time.unscaledTime >= _nextMaintenanceAt)
-            {
-                if (_retryFilterRecovery()) _retryFilterRecovery = null;
-                _nextMaintenanceAt = Time.unscaledTime + 2f;
-            }
-            return;
+            if (_retryFilterRecovery()) _retryFilterRecovery = null;
+            _nextMaintenanceAt = Time.unscaledTime + RetryFilterRecoverySeconds;
         }
 
         if (_maintenance == null)
@@ -1094,7 +1312,9 @@ internal static class Hooks
                 _inventoryRefreshRequested = false;
                 _maintenance = ScanInventory().GetEnumerator();
             }
-            else if ((replaceFilters || Core.AutoReplaceCloth is { Value: true }) && PendingFilters.Count > 0 && Time.unscaledTime >= _nextMaintenanceAt)
+            else if (_retryFilterRecovery == null &&
+                     (replaceFilters || Core.AutoReplaceCloth is { Value: true }) &&
+                     PendingFilters.Count > 0 && Time.unscaledTime >= _nextMaintenanceAt)
                 _maintenance = ProcessPendingFilters().GetEnumerator();
             else return;
         }
@@ -1143,9 +1363,12 @@ internal static class Hooks
         PendingFilterSet.Clear();
         foreach (var bucket in FilterCache) bucket.Clear();
         foreach (var bucket in ClothCache) bucket.Clear();
-        TooltipSections.Clear();
         MeasureTextWidths.Clear();
         _spaceUnitScale = -1f;
+        // The tooltip nodes are rebuilt between sessions; re-detect the measuring
+        // node instead of trusting a stale scale from the previous one.
+        _measureHasNode = false;
+        _analysis = null;
     }
 
     private static IEnumerable<object?> ScanInventory()
@@ -1346,33 +1569,14 @@ internal static class Hooks
         {
             var node = pending.Dequeue();
             yield return node as GameItem;
-            if (node is GameGridInventory grid)
+            // Grid inventories expose their contents through the inherited
+            // `children` property, so the scan reaches them without reflection.
+            var children = node.children;
+            for (var i = 0; i < children.Count; i++)
             {
-                var items = (List<GameItem>)GridItems.GetValue(grid)!;
-                for (var i = 0; i < items.Count; i++)
-                {
-                    if (visited.Add(items[i])) pending.Enqueue(items[i]);
-                    yield return null;
-                }
-            }
-            else if (node is GameGridScrollableInventory scroll)
-            {
-                var items = (List<GameItem>)ScrollItems.GetValue(scroll)!;
-                for (var i = 0; i < items.Count; i++)
-                {
-                    if (visited.Add(items[i])) pending.Enqueue(items[i]);
-                    yield return null;
-                }
-            }
-            else
-            {
-                var children = node.children;
-                for (var i = 0; i < children.Count; i++)
-                {
-                    var child = children[i];
-                    if (child != null && visited.Add(child)) pending.Enqueue(child);
-                    yield return null;
-                }
+                var child = children[i];
+                if (child != null && visited.Add(child)) pending.Enqueue(child);
+                yield return null;
             }
         }
     }
@@ -1683,7 +1887,7 @@ internal static class Hooks
             !inventory.CheckInventorySlotStillValid(item, shape, item.modifiedState))
             return false;
 
-        return (bool)typeof(GraphUtils).GetMethod("PlaceAtShape", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, new object[] { item, inventory, shape })! &&
+        return ModReflect.CallStatic(typeof(GraphUtils), "PlaceAtShape", item, inventory, shape) is true &&
                IsAtPlacement(item, inventory, shape);
     }
 
@@ -2037,6 +2241,7 @@ internal static class Hooks
     private static readonly System.Collections.Generic.Dictionary<string, int> MeasureTextWidths = new();
     private static TextMeshProUGUI? _measureText;
     private static bool _measureHasNode;
+    private static bool _measureNodeDirty;
     private static float _spaceUnitScale = -1f;
 
     private static void AddCompositionRow(
@@ -2106,6 +2311,7 @@ internal static class Hooks
         if (MeasureTextWidths.TryGetValue(text, out var cached))
             return cached;
 
+        _measureMisses++;
         var width = EstimateTextWidth(text);
         var measured = false;
         try
@@ -2122,10 +2328,20 @@ internal static class Hooks
                         measure.overflowMode = TextOverflowModes.Overflow;
                     }
                     _measureText = measure;
+                    // A rebuilt node does not have to match the one the cached
+                    // widths came from, so drop what the previous node measured.
+                    _measureNodeDirty = true;
                 }
 
                 if (_measureText != null)
                 {
+                    if (_measureNodeDirty)
+                    {
+                        _measureNodeDirty = false;
+                        _spaceUnitScale = -1f;
+                        MeasureTextWidths.Clear();
+                    }
+
                     _measureText.text = text;
                     width = Math.Max(1, Mathf.CeilToInt(_measureText.preferredWidth));
                     _measureText.text = string.Empty;
@@ -2136,20 +2352,32 @@ internal static class Hooks
         catch (Exception ex)
         {
             _measureText = null;
+            // A failed probe must not leave the old node marked as usable: the stale
+            // scale and widths kept every column off by the same amount until the
+            // next session. Clearing the flag makes the next tooltip re-detect it.
+            _measureHasNode = false;
+            _spaceUnitScale = -1f;
             Core.Log?.Warning($"Cannot measure tooltip text: {ex.Message}");
             measured = false;
         }
 
-        if (measured != _measureHasNode)
+        if (measured && !_measureHasNode)
         {
-            // Estimates cached while the renderer was unreachable must not leak into a
-            // pixel layout (and vice versa): drop everything when the mode flips.
-            _measureHasNode = measured;
+            // The measuring node only has to be found once. The old check also ran
+            // on the way back down, so a single frame that could not reach the
+            // renderer wiped the whole cache and the next tooltip re-measured every
+            // row through TextMeshPro's layout.
+            _measureHasNode = true;
             _spaceUnitScale = -1f;
             MeasureTextWidths.Clear();
+            _measureResets++;
         }
 
-        if (MeasureTextWidths.Count > 256)
+        // Tooltip rows are short and repetitive, but a moving liquid level changes
+        // the amount text, so the cache does grow. Dropping it wholesale is what
+        // made the per-frame rebuild re-measure everything; a high ceiling keeps
+        // the entries alive for the whole session.
+        if (MeasureTextWidths.Count > 4096)
             MeasureTextWidths.Clear();
         MeasureTextWidths[text] = width;
         return width;

@@ -1,0 +1,60 @@
+Mod name
+Dave QoL Pack
+
+Short description
+Fishing star progression, cargo upgrades, auto pickup, fish health bars and restaurant shortcuts in an English and Simplified Chinese in-game panel. 捕鱼升星、承重成长、自动拾取、鱼类血条和餐厅快捷操作。支持中英双语。
+
+Full description
+
+ENGLISH
+
+Dave QoL Pack brings diving and restaurant shortcuts into one in-game settings panel. Press F6 to open it, then tune the features you want to use. You can change the hotkey under Controls. The panel uses Simplified Chinese when the game language is Chinese and English otherwise.
+
+• Fishing stars — Build up catch counts for each species on each save. With the default settings, eligible future catches get one extra star after 8 catches of that species and a guaranteed three-star rating after 24. Both thresholds are adjustable, and you can show catch progress on screen.
+• Cargo capacity — Gain extra carrying capacity after each successful dive. The defaults are 2 kg per dive and a cap of 200% of your current base capacity. Capacity changes apply on your next dive.
+• Auto pickup — Collect eligible loose items nearby, such as materials and ingredients, with an adjustable pickup radius. Hold-to-collect objects, quest pickups and equipment still use manual interaction.
+• Fish health bars — See the health of fish you damage. Adjust the display range, maximum number of bars, duration and refresh rate.
+• Restaurant — Open the sushi bar menu to upgrade eligible dishes using ingredients from storage or enable Auto Supply for eligible dishes already on the menu. Both actions are available from the mod panel and the sushi bar menu.
+
+Installation
+
+1. Install BepInEx 6 Unity IL2CPP for Windows x64. The development setup used BepInEx 6.0.0-be.793 and Steam build 26581443. The BepInEx build and setup guide are linked below.
+2. Launch the game once with BepInEx, then close it. Extract the mod ZIP into the game folder beside DaveTheDiver.exe, keeping the folder structure. The main DLL should be at BepInEx/plugins/DaveQoLPack/DaveQoLPack.dll.
+3. Launch the game and press F6 to open the settings panel.
+
+To uninstall, remove BepInEx/plugins/DaveQoLPack. The mod stores settings and its own progression under BepInEx/config/local.dave.qol.cfg and BepInEx/data/local.dave.qol/. Keep these if you plan to reinstall and retain your progress.
+
+简体中文
+
+戴夫便利功能包把潜水和餐厅的常用操作放进同一个游戏内设置面板。默认按 F6 打开，可以按需开关功能，也可以在「快捷键」页改键。游戏语言为中文时显示简体中文，其余语言显示英文。
+
+• 捕鱼升星：按存档、按鱼种累计捕捉次数。默认同种鱼捕获 8 次后，之后符合条件的捕获额外加一星。累计 24 次后，之后符合条件的捕获固定为三星。两档门槛可调，可开启屏幕捕捉进度提示。
+• 承重成长：每次成功结算潜水后增加容量，默认每次 2 kg，上限为当前基础容量的 200%。承重改动在下次潜水时生效。
+• 自动拾取：自动拾取指定范围内符合条件的散落物品，例如材料和食材。长按采集物、任务物品和装备仍需手动交互。
+• 鱼类血条：鱼受到戴夫伤害后显示血条，可调整显示距离、同时显示数量、持续时间和刷新率。
+• 餐厅：打开寿司店菜单后，可消耗库存食材批量强化符合条件的料理，或为菜单上符合条件的菜品开启自动供应。可从模组面板或寿司店菜单触发。
+
+安装
+
+1. 安装 Windows x64 版 BepInEx 6 Unity IL2CPP。开发环境为 BepInEx 6.0.0-be.793 和 Steam Build 26581443。
+2. 使用 BepInEx 启动一次游戏后退出。将模组 ZIP 解压到 DaveTheDiver.exe 所在目录，保留目录结构。主 DLL 的路径应为 BepInEx/plugins/DaveQoLPack/DaveQoLPack.dll。
+3. 重新启动游戏，按 F6 打开设置。
+
+卸载时移除 BepInEx/plugins/DaveQoLPack。配置和模组进度分别位于 BepInEx/config/local.dave.qol.cfg 和 BepInEx/data/local.dave.qol/，重装时可保留这两处。
+
+BepInEx downloads / 下载
+https://builds.bepinex.dev/projects/bepinex_be
+
+BepInEx installation guide / 安装指南
+https://docs.bepinex.dev/master/articles/user_guide/installation/unity_il2cpp.html
+
+AI disclosure / AI 使用声明
+AI assisted with drafting and translating this mod page.
+本页面的文案撰写和翻译使用了 AI 辅助。
+
+Main file name
+Dave QoL Pack
+
+Main file description
+Version 0.3.38 for Windows Steam. Requires BepInEx 6 Unity IL2CPP (x64). Extract to the game folder. Includes English and Simplified Chinese.
+0.3.38 版，适用于 Windows Steam，需 BepInEx 6 Unity IL2CPP（x64）。解压到游戏目录，包含英文和简体中文。

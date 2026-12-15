@@ -8,7 +8,7 @@ using UnityEngine.EventSystems;
 
 namespace DaveQoLPack;
 
-[BepInPlugin(Id, DisplayName, "0.3.33")]
+[BepInPlugin(Id, DisplayName, "0.3.108")]
 public sealed class Plugin : BasePlugin
 {
     internal const string Id = "local.dave.qol";
@@ -25,9 +25,18 @@ public sealed class Plugin : BasePlugin
         // so a switch in the panel takes effect immediately.
 
         Install("DiveProgress", DiveProgress.Install);
+        Install("HarvestBonus", HarvestBonus.Install);
         Install("FishCapture", FishCapture.Install);
+        Install("InstantCrabTraps", InstantCrabTraps.Install);
+        Install("FishSchools", FishSchools.Install);
         Install("RecipeUpgrade", RecipeUpgrade.Install);
+        Install("MealTrash", MealTrash.Install);
         Install("NativeButtons", NativeButtons.Install);
+        Install("AmmoOverflow", AmmoOverflow.Install);
+        Install("SwimSpeed", SwimSpeed.Install);
+        Install("JungleTime", JungleTime.Install);
+        Install("JungleFilterRecovery", JungleFilterRecovery.Install);
+        Install("BeetleBattleHint", BeetleBattleHint.Install);
         Install("Diagnostics", Diagnostics.Install);
         Install("FishHealth", FishHealth.Install);
         Install("AutoPickup", AutoPickup.Install);
@@ -53,13 +62,23 @@ public sealed class Plugin : BasePlugin
 internal sealed class Settings
 {
     internal readonly ConfigEntry<string> MenuKey;
-    internal readonly ConfigEntry<bool> AutoPickup, HealthBars;
+    internal readonly ConfigEntry<bool> AutoPickup, HarvestBonus, HealthBars;
     internal readonly ConfigEntry<float> PickupRadius, HealthRange, HealthSeconds;
     internal readonly ConfigEntry<int> HealthLimit, HealthRefreshFps;
     internal readonly ConfigEntry<bool> Fishing, CatchNotice, Cargo, RecipeUpgrade;
-    internal readonly ConfigEntry<bool> AutoSupply;
+    internal readonly ConfigEntry<bool> InstantCrabTraps;
+    internal readonly ConfigEntry<bool> AutoSupply, NoMealTrash;
     internal readonly ConfigEntry<int> PlusOneAt, MaxStarsAt, CargoCap;
+    internal readonly ConfigEntry<bool> FishSchoolVariety;
+    internal readonly ConfigEntry<bool> FishSchoolNotice;
+    internal readonly ConfigEntry<int> VisitingSchoolChance, ExtraSchoolChance;
     internal readonly ConfigEntry<float> CargoPerDive;
+    internal readonly ConfigEntry<bool> AmmoOverflow;
+    internal readonly ConfigEntry<bool> Swim;
+    internal readonly ConfigEntry<int> SwimPerDive;
+    internal readonly ConfigEntry<int> SwimCap;
+    internal readonly ConfigEntry<int> JungleTimeExtension;
+    internal readonly ConfigEntry<bool> JungleFilterRecovery, BeetleBattleHint;
     internal readonly ConfigEntry<bool> DiveProbe;
 
     internal Settings(ConfigFile config)
@@ -69,6 +88,7 @@ internal sealed class Settings
         AutoPickup = config.Bind("Pickup", "Enabled", true);
         PickupRadius = config.Bind("Pickup", "Radius", 1.3f,
             new ConfigDescription(text["HelpGameUnits"], new AcceptableValueRange<float>(0.5f, 2f)));
+        HarvestBonus = config.Bind("Pickup", "HarvestBonusEnabled", false);
         HealthBars = config.Bind("HealthBars", "Enabled", true);
         HealthRange = config.Bind("HealthBars", "Range", 5f,
             new ConfigDescription(text["HelpGameUnits"], new AcceptableValueRange<float>(1f, 30f)));
@@ -81,6 +101,7 @@ internal sealed class Settings
 
 
         Fishing = config.Bind("Fishing", "Enabled", true);
+        InstantCrabTraps = config.Bind("CrabTraps", "InstantCompletion", false);
         CatchNotice = config.Bind("Fishing", "ProgressNotice", true);
         PlusOneAt = config.Bind("Fishing", "PlusOneAfter", 8,
             new ConfigDescription(text["HelpPlusOne"], new AcceptableValueRange<int>(1, 99)));
@@ -88,6 +109,12 @@ internal sealed class Settings
             new ConfigDescription(text["HelpMaxStars"], new AcceptableValueRange<int>(2, 100)));
         if (MaxStarsAt.Value <= PlusOneAt.Value)
             MaxStarsAt.Value = PlusOneAt.Value + 1;
+        FishSchoolVariety = config.Bind("FishSchools", "Enabled", false);
+        FishSchoolNotice = config.Bind("FishSchools", "ShowNotice", true);
+        VisitingSchoolChance = config.Bind("FishSchools", "VisitingSchoolChance", 10,
+            new ConfigDescription("", new AcceptableValueRange<int>(0, 50)));
+        ExtraSchoolChance = config.Bind("FishSchools", "ExtraSchoolChance", 35,
+            new ConfigDescription("", new AcceptableValueRange<int>(0, 100)));
         Cargo = config.Bind("Cargo", "Enabled", true);
         CargoPerDive = config.Bind("Cargo", "KgPerDive", 2f,
             new ConfigDescription(text["HelpCargoGain"], new AcceptableValueRange<float>(0.1f, 10f)));
@@ -96,6 +123,18 @@ internal sealed class Settings
                 new AcceptableValueRange<int>(ProgressStore.MinimumCargoPercent, ProgressStore.MaximumCargoPercent)));
         RecipeUpgrade = config.Bind("Restaurant", "QuickUpgrade", true);
         AutoSupply = config.Bind("Restaurant", "QuickAutoSupply", true);
+        NoMealTrash = config.Bind("Restaurant", "NoMealTrash", false);
+        AmmoOverflow = config.Bind("Ammo", "OverflowEnabled", false);
+        Swim = config.Bind("Swim", "Enabled", true);
+        SwimPerDive = config.Bind("Swim", "PercentPerDive", 1,
+            new ConfigDescription("", new AcceptableValueRange<int>(1, 5)));
+        SwimCap = config.Bind("Swim", "MaximumPercent", 50,
+            new ConfigDescription("", new AcceptableValueRange<int>(0, 100)));
+        JungleTimeExtension = config.Bind("Jungle", "TimeExtensionPercent", 30,
+            new ConfigDescription("", new AcceptableValueRange<int>(0, 100)));
+        JungleFilterRecovery = config.Bind("Jungle", "IdleFilterRecovery", false, text["JungleFilterScope"]);
+        BeetleBattleHint = config.Bind("Jungle", "BeetleBattleHint", false);
+
         DiveProbe = config.Bind("Diagnostics", "DiveProbe", false);
     }
 }
@@ -150,9 +189,12 @@ public sealed class Overlay : MonoBehaviour
             SetOpen(!open);
         if (inputTaken && !open)
             ReleaseInput();
+        if (open && !eventSystem)
+            TakeCurrentEventSystem();
 
         FishHealth.UpdateBars();
         NativeButtons.Update();
+        DiveProgress.Update();
         RecipeUpgrade.Update();
         Diagnostics.Update();
         if (!open)
@@ -161,13 +203,16 @@ public sealed class Overlay : MonoBehaviour
 
     public void OnGUI()
     {
-        if (!open && !FishHealth.HasBars && !NoticeBar.IsVisible)
+        bool showBeetleHint = !open && BeetleBattleHint.HasHint;
+        if (!open && !FishHealth.HasBars && !NoticeBar.IsVisible && !showBeetleHint)
             return;
         bool repaint = Event.current.type == EventType.Repaint;
         if (repaint)
             FishHealth.Draw();
         if (open)
             DrawSettings();
+        if (repaint && showBeetleHint)
+            BeetleBattleHint.Draw();
         if (repaint)
             NoticeBar.Draw();
     }
@@ -291,9 +336,15 @@ public sealed class Overlay : MonoBehaviour
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
         inputTaken = true;
-        eventSystem = EventSystem.current;
-        if (!eventSystem)
+        TakeCurrentEventSystem();
+    }
+
+    private void TakeCurrentEventSystem()
+    {
+        var current = EventSystem.current;
+        if (!current)
             return;
+        eventSystem = current;
         eventSystemEnabled = eventSystem.enabled;
         eventSystem.enabled = false;
     }
@@ -304,15 +355,8 @@ public sealed class Overlay : MonoBehaviour
         Cursor.visible = cursorVisible;
         Cursor.lockState = cursorLock;
         if (eventSystem)
-        {
             eventSystem.enabled = eventSystemEnabled;
-            eventSystem = null;
-            return;
-        }
-        // The EventSystem can be replaced while a scene loads; make sure the live one is usable.
-        var current = EventSystem.current;
-        if (current)
-            current.enabled = true;
+        eventSystem = null;
     }
 
     [HideFromIl2Cpp]
@@ -345,6 +389,70 @@ public sealed class Overlay : MonoBehaviour
     }
 
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

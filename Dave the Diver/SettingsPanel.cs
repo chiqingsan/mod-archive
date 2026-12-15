@@ -6,7 +6,7 @@ namespace DaveQoLPack;
 internal sealed class SettingsPanel : IDisposable
 {
     internal enum Action { None, Close, Rebind, CancelRebind, UpgradeAll, EnableSupply, RestoreDefaults }
-    private enum Page { Fishing, Gear, Health, Restaurant, Controls }
+    private enum Page { Fishing, FishSchools, Gear, Health, Restaurant, Swim, Jungle, Controls }
 
     private const float Width = 1080;
     private const float Height = 684;
@@ -14,6 +14,21 @@ internal sealed class SettingsPanel : IDisposable
     private const float ContentWidth = 724;
     private const float FirstRow = 190;
     private const float RowHeight = 56;
+    private const float NavigationRowHeight = 52;
+    private const float NavigationRowGap = 6;
+
+    private static readonly Rect NavigationBounds = new(17, 126, 259, 458);
+    private static readonly (Page Page, string Label)[] Navigation =
+    {
+        (Page.Fishing, "TabFishing"),
+        (Page.FishSchools, "TabFishSchools"),
+        (Page.Gear, "TabGear"),
+        (Page.Health, "TabHealth"),
+        (Page.Restaurant, "TabRestaurant"),
+        (Page.Swim, "TabSwim"),
+        (Page.Jungle, "TabJungle"),
+        (Page.Controls, "TabControls")
+    };
 
     private static readonly Color Backdrop = new Color32(8, 17, 30, 187);
     internal static readonly Color Shadow = new Color32(5, 11, 20, 226);
@@ -46,6 +61,7 @@ internal sealed class SettingsPanel : IDisposable
     private SettingsText text;
     private Font chineseFallback;
     private Page page;
+    private int firstNavigationRow;
     private bool paint;
     private float scale, originX, originY, typeScale;
     private float dragOffset;
@@ -122,11 +138,7 @@ internal sealed class SettingsPanel : IDisposable
                 DrawFrame();
             }
 
-            Nav(Page.Fishing, 132, "TabFishing");
-            Nav(Page.Gear, 204, "TabGear");
-            Nav(Page.Health, 276, "TabHealth");
-            Nav(Page.Restaurant, 348, "TabRestaurant");
-            Nav(Page.Controls, 420, "TabControls");
+            DrawNavigation(input);
             if (rebinding && page != Page.Controls)
                 result = Action.CancelRebind;
 
@@ -135,11 +147,26 @@ internal sealed class SettingsPanel : IDisposable
                 case Page.Fishing:
                     DrawFishing(options);
                     break;
+                case Page.FishSchools:
+                    Header("TabFishSchools");
+                    Toggle(FirstRow, "FishSchoolVariety", options.FishSchoolVariety);
+                    Slider(FirstRow + RowHeight, "VisitingSchoolChance", options.VisitingSchoolChance, 0, 50, "Percent");
+                    Slider(FirstRow + RowHeight * 2, "ExtraSchoolChance", options.ExtraSchoolChance, 0, 100, "Percent");
+                    Toggle(FirstRow + RowHeight * 3, "FishSchoolNotice", options.FishSchoolNotice);
+                    Label(new Rect(ContentX, FirstRow + RowHeight * 4 + 12, ContentWidth, 52),
+                        text["FishSchoolScope"], footerText, Secondary);
+                    break;
                 case Page.Gear:
                     DrawGear(options);
                     break;
                 case Page.Health:
                     DrawHealth(options);
+                    break;
+                case Page.Swim:
+                    DrawSwim(options);
+                    break;
+                case Page.Jungle:
+                    DrawJungle(options);
                     break;
                 case Page.Restaurant:
                     result = DrawRestaurant(options);
@@ -151,7 +178,7 @@ internal sealed class SettingsPanel : IDisposable
                         result = Action.Rebind;
                     break;
             }
-            string footer = page is Page.Fishing or Page.Gear or Page.Health
+            string footer = page is Page.Fishing or Page.Gear or Page.Health or Page.Swim
                     ? text["CargoNextDive"]
                     : null;
             if (footer is not null)
@@ -217,15 +244,54 @@ internal sealed class SettingsPanel : IDisposable
         Round(new Rect(x + 36, y + 30, 20, 20), 6, Casing);
     }
 
-    private void Nav(Page target, float y, string key)
+    private void DrawNavigation(Event input)
     {
-        var rect = new Rect(17, y, 259, 67);
+        const float stride = NavigationRowHeight + NavigationRowGap;
+        int visible = Math.Min(Navigation.Length, (int)((NavigationBounds.height + NavigationRowGap) / stride));
+        int lastOffset = Navigation.Length - visible;
+        float width = NavigationBounds.width;
+        if (lastOffset > 0)
+        {
+            width -= 12f;
+            if (input.type == EventType.ScrollWheel && NavigationBounds.Contains(cursor))
+            {
+                firstNavigationRow = Mathf.Clamp(firstNavigationRow + Math.Sign(input.delta.y), 0, lastOffset);
+                pointer.Cancel();
+            }
+
+            var track = new Rect(NavigationBounds.xMax - 9f, NavigationBounds.y, 9f, NavigationBounds.height);
+            float thumbHeight = track.height * visible / Navigation.Length;
+            float travel = track.height - thumbHeight;
+            if (pointer.Owns("NavigationScrollbar", track.Contains(cursor)))
+            {
+                if (pointer.Phase == PointerPhase.Down)
+                {
+                    float grab = cursor.y - track.y - travel * firstNavigationRow / lastOffset;
+                    dragOffset = grab >= 0f && grab <= thumbHeight ? grab : thumbHeight / 2f;
+                }
+                float position = Mathf.Clamp01((cursor.y - track.y - dragOffset) / travel);
+                firstNavigationRow = Mathf.RoundToInt(position * lastOffset);
+            }
+            Round(track, 4f, Casing);
+            Round(new Rect(track.x, track.y + travel * firstNavigationRow / lastOffset, track.width, thumbHeight), 4f, Selected);
+        }
+
+        for (int row = 0; row < visible; row++)
+        {
+            var (target, key) = Navigation[firstNavigationRow + row];
+            DrawNavigationRow(target, key, new Rect(NavigationBounds.x, NavigationBounds.y + row * stride,
+                width, NavigationRowHeight));
+        }
+    }
+
+    private void DrawNavigationRow(Page target, string key, Rect rect)
+    {
         bool selected = page == target;
         if (selected || rect.Contains(cursor))
             Round(rect, 8, selected ? Selected : Hover);
         if (selected)
             Round(new Rect(rect.x + 4, rect.y + 10, 5, rect.height - 20), 2, Amber);
-        Label(new Rect(40, y, 231, 67), text[key], nav, Paper);
+        Label(new Rect(rect.x + 23, rect.y, rect.width - 28, rect.height), text[key], nav, Paper);
         if (pointer.Button(key, rect.Contains(cursor)))
             page = target;
     }
@@ -245,6 +311,7 @@ internal sealed class SettingsPanel : IDisposable
             allowedMax: options.MaxStarsAt.Value - 1);
         Slider(FirstRow + RowHeight * 3, "MaxStarsAt", options.MaxStarsAt, 2, 100,
             allowedMin: options.PlusOneAt.Value + 1);
+        Toggle(FirstRow + RowHeight * 4, "InstantCrabTraps", options.InstantCrabTraps);
     }
 
     private void DrawGear(Settings options)
@@ -256,6 +323,19 @@ internal sealed class SettingsPanel : IDisposable
             ProgressStore.MinimumCargoPercent, ProgressStore.MaximumCargoPercent, "Percent");
         Toggle(FirstRow + RowHeight * 3, "AutoPickup", options.AutoPickup);
         Slider(FirstRow + RowHeight * 4, "PickupRadius", options.PickupRadius, 0.5f, 2f);
+        Toggle(FirstRow + RowHeight * 5, "AmmoOverflow", options.AmmoOverflow);
+        Toggle(FirstRow + RowHeight * 6, "HarvestBonus", options.HarvestBonus);
+    }
+
+    private void DrawSwim(Settings options)
+    {
+        Header("TabSwim");
+        Toggle(FirstRow, "SwimEnabled", options.Swim);
+        Slider(FirstRow + RowHeight, "SwimPerDive", options.SwimPerDive, 1, 5, "Percent");
+        Slider(FirstRow + RowHeight * 2, "SwimCap", options.SwimCap, 0, 100, "Percent");
+        Label(new Rect(ContentX, FirstRow + RowHeight * 3 + 4, ContentWidth, 31),
+            string.Format(text.Culture, text["SwimCurrent"], Math.Min(DiveProgress.SwimBonus, options.SwimCap.Value)),
+            small, Secondary);
     }
 
     private void DrawHealth(Settings options)
@@ -268,12 +348,22 @@ internal sealed class SettingsPanel : IDisposable
         Slider(FirstRow + RowHeight * 4, "HealthRefreshFps", options.HealthRefreshFps, 5, 60);
     }
 
+    private void DrawJungle(Settings options)
+    {
+        Header("TabJungle");
+        Slider(FirstRow, "JungleTimeExtension", options.JungleTimeExtension, 0, 100, "Percent");
+        Toggle(FirstRow + RowHeight, "JungleFilterRecovery", options.JungleFilterRecovery);
+        Label(new Rect(ContentX, FirstRow + RowHeight * 2, ContentWidth, 32), text["JungleFilterScope"], small, Secondary);
+        Toggle(FirstRow + RowHeight * 3, "BeetleBattleHint", options.BeetleBattleHint);
+    }
+
     private Action DrawRestaurant(Settings options)
     {
         Header("TabRestaurant");
         Toggle(FirstRow, "RecipeUpgrade", options.RecipeUpgrade);
         Toggle(FirstRow + RowHeight, "AutoSupply", options.AutoSupply);
-        Label(new Rect(ContentX, 416, ContentWidth, 31), text["RestaurantWorkflow"], small, Secondary);
+        Toggle(FirstRow + RowHeight * 2, "NoMealTrash", options.NoMealTrash);
+        Label(new Rect(ContentX, 424, ContentWidth, 28), text["RestaurantWorkflow"], small, Secondary);
         if (Button(new Rect(ContentX, 466, 264, 49), "UpgradeAllButton", options.RecipeUpgrade.Value))
             return Action.UpgradeAll;
         if (Button(new Rect(ContentX + 286, 466, 286, 49), "EnableAutoSupply", options.AutoSupply.Value))
@@ -414,6 +504,17 @@ internal sealed class SettingsPanel : IDisposable
             UnityEngine.Object.Destroy(chineseFallback);
     }
 }
+
+
+
+
+
+
+
+
+
+
+
 
 
 

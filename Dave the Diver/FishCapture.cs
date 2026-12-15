@@ -11,7 +11,7 @@ internal static class FishCapture
 
     private struct State
     {
-        internal int FishId, InstanceId;
+        internal int FishId, CollectionId, InstanceId, DiveGeneration;
         internal bool Active;
     }
 
@@ -22,10 +22,18 @@ internal static class FishCapture
             __instance.FishInfo is not { } info || info.FishCollectionNotAvailable)
             return;
         var options = Plugin.Instance.Options;
-        __state = new State { FishId = info.TID, InstanceId = __instance.GetInstanceID(), Active = true };
+        int fishId = info.TID;
+        int collectionId = info.FishCollectionFishTID;
+        if (collectionId <= 0)
+            collectionId = fishId;
+        __state = new State
+        {
+            FishId = fishId, CollectionId = collectionId, InstanceId = __instance.GetInstanceID(),
+            DiveGeneration = DiveProgress.DiveGeneration, Active = true
+        };
         depth++;
         accepted = false;
-        int previous = DiveProgress.Count(info.TID);
+        int previous = DiveProgress.Count(collectionId);
         if (DiveProgress.WasCaught(__state.InstanceId))
             previous--;
         bonusGrade = ProgressStore.GetBonusGrade(previous, bonusGrade,
@@ -37,8 +45,8 @@ internal static class FishCapture
         if (!__state.Active)
             return __exception;
         depth--;
-        if (__exception is null && accepted)
-            DiveProgress.Capture(__state.FishId, __state.InstanceId, __instance);
+        if (__exception is null && accepted && __state.DiveGeneration == DiveProgress.DiveGeneration)
+            DiveProgress.Capture(__state.FishId, __state.CollectionId, __state.InstanceId, __instance);
         return __exception;
     }
 
@@ -69,3 +77,5 @@ internal static class FishCapture
         }
     }
 }
+
+

@@ -35,6 +35,7 @@
 - 更新记录：
   - 2026-11-04 17:50，版本 1.9.0：新增“韧棉织物耗尽后自动更换”（默认开启，可单独关闭）；配置 `AquaSense-3828878417-1.9.0.vdf`（仅 appid/publishedfileid/contentfolder，不含 title/description/previewfile/changenote → 封面、简介、更新公告均未改）；内容目录 `Mods/AquaSense`（`AquaSense.dll` 36,352 B `a089a188…`、manifest 1.9.0 857 B `da9f036e…`、preview `9b5874a9…`）；线上 `GetPublishedFileDetails`：result=1、`file_size` 2,598,586、`time_updated` 2026-11-04 17:50:59（本地时区）、`preview_url` 未变、`title`/`description` 未变。
   - 2026-11-07 00:10，版本 1.10.2：新增只读成分数据接口（`aquasense.composition.v1` 数据槽 + `aquasense.composition.version.v1` 版本槽，供《物品详情美化》等模组读取成分行数据），并修复 tooltip 文本被清空时的空引用异常、进度条隐藏改为延迟到下一帧；更新说明见 `AquaSense-1.10.2-update.bbcode`；配置 `AquaSense-3828878417-1.10.2.vdf`（仅 appid/publishedfileid/contentfolder，不含 title/description/previewfile/changenote → 封面、简介、更新公告均未改）；内容目录 `AquaSense-1.10.2-Content/`（`AquaSense.dll` 51,712 B `7ac2269c…`、manifest 1.10.2 1,496 B、preview 2,561,377 B `9b5874a9…`）；线上 `GetPublishedFileDetails`：result=1、`file_size` 2,614,585、`time_updated` 2026-11-07 00:10:02（本地时区）、`title`/`description`/`preview_url` 未变。
+  - 2026-11-11 01:18，版本 1.13.1：水龙头一次接满容器、空容器拖到满容器上反向装水（默认开启、可关闭）；移除未发布的滤芯拖拽安装；修复回滚重试阻塞扫描、倒水后分析缓存 0.2 秒过期、NaN/Infinity 进度条载荷、测量节点异常后不自愈；配置 `AquaSense-3828878417-1.13.1.vdf`（仅 appid/publishedfileid/contentfolder，不含 title/description/previewfile/changenote → 封面、简介、更新公告均未改）；内容目录 `AquaSense-1.13.1-Content/`（`AquaSense.dll` 57,856 B `af495017…`、manifest 1,993 B `438214cc…`、preview `9b5874a9…`）；线上 `GetPublishedFileDetails`：result=1、`file_size` 2,621,226、`time_updated` 2026-11-11 01:18:29（本地时区）、`title`/`description`/`preview_url` 未变。
 
 ## 按键拖拽多选框（BatchSelect）
 
@@ -113,3 +114,46 @@
   - 2026-11-05 18:34，版本 1.1.6：配置 `WaterTankLevel-3833754830-1.1.6.vdf`（仅 appid/publishedfileid/contentfolder/changenote，不含 title/description/previewfile → 封面与简介未改）；内容目录 `WaterTankLevel-1.1.6-Content/`（`WaterTankLevel.dll` 8,192 B `6a8a6f7c…`、manifest 1.1.6 684 B、preview `20ddaac4…`，共 19 文件 862,550 B）；changenote「1.1.6：新建的储水罐创建完成后补刷一次桶身与拖拽镜像，修复首次显示原版贴图的问题。」；线上 `GetPublishedFileDetails`：result=1、`file_size` 862,550、`time_updated` 2026-11-05 18:34:31（本地时区）、`title`/`description` 未变、`visibility` 0。
 
 AquaSense 1.12.0（2026-11-07 上传）：阴沟水及以下（含未知水）文字色改 #C73E3A；新增「显示水质详情」开关（默认开启）。VDF 仅含 appid/publishedfileid/contentfolder，未改封面/简介/公告；ManifestID 3681480890279487067，file_size 2618076。
+
+## 2026-11-09 适配 Modding 安全更新（11 个模组）
+
+游戏 1.0.0.6 补丁（2026-10-31 公告，2026-12-10 生效）起，manifest 仍声明 `reflection-external`/`dynamic-code`/`native`/`threads` 中任一项的模组会被拒绝加载。本次把 11 个已发布模组统一改为不声明任何能力：对游戏内部数据的反射访问改用官方 `ModReflect` API，`<Capabilities>` 清空为 `<Capabilities />`。简介与封面均未改动。
+
+本地部署与冒烟：11 个模组已部署到 `Mods/`（备份 `deploy-backups/20261109-1450-before-version-bump/`），启动游戏后 Player.log 显示全部 `running=True caps=none`，无异常。
+
+| 模组 | 版本 | 改动内容 | 线上 file_size / time_updated |
+|---|---|---|---|
+| AquaSense | 1.12.1 | 水标签染色改用 ModReflect.Get/Set；Harmony 补丁定位改用 ModReflect.Target | 2,618,019 / 2026-11-09 15:00 |
+| AugPresenceGuard | 1.0.1 | 仅删除能力声明（代码无反射） | 1,624,966 / 2026-11-09 15:00 |
+| BatchLabel | 1.0.4 | 重置 handler 调用改用 ModReflect.Call；补丁定位改用 ModReflect.Target | 1,020,211 / 2026-11-09 15:01 |
+| BatchSelect | 1.0.1 | 同上（BatchSelect 两处） | 43,686 / 2026-11-09 15:02 |
+| BetterAutomotiveBattery | 1.0.1 | 仅删除能力声明（代码无反射） | 934,653 / 2026-11-09 15:02 |
+| BetterPerformance | 1.3.17 | 陈化机闭包定位改用 ModReflect.Target(string,string)，删除 IL 扫描退路 | 567,427 / 2026-11-09 15:04 |
+| BetterWarehouseSorting | 1.3.5 | StableText 序列化由反射枚举成员改为显式键值对 SerializeObject，6 个调用点重写 | 388,973 / 2026-11-09 15:04 |
+| QuickSell | 1.4.1 | 仅删除能力声明（代码仅 typeof 字面量） | 1,481,178 / 2026-11-09 15:05 |
+| UndergroundExchangeAssistant | 1.1.17 | 修复物品列表回退读取的字段反射（`GameMaterials.BackingItems` 的 `type.GetField` 改 `ModReflect.Get`）；1.1.16 仅删声明后仍被扫描拒绝 | 3,299,847 / 2026-11-09 16:07 |
+| WaterMerchant | 1.1.2 | 补丁定位 4 处改用 ModReflect.Target | 2,256,050 / 2026-11-09 15:07 |
+| WaterTankLevel | 1.1.7 | 仅删除能力声明（代码无反射） | 862,480 / 2026-11-09 15:07 |
+
+每个模组配置：`<模组>-<ID>-<版本>.vdf`（appid/publishedfileid/contentfolder/changenote，不含 title/description/previewfile）；内容目录 `<模组>-<版本>-Content/`；更新说明 `<模组>-<版本>-update.bbcode`。上传分 4 批执行，批间隔 75 秒，批内间隔 15 秒。全部 SteamCMD 返回 Success；线上 `GetPublishedFileDetails`：result=1、`visibility=0`、`file_size` 与本地包一致、`time_updated` 与上表一致。
+
+
+
+## 2026-11-15 地下交易材料单 1.1.18
+
+- 修复：材料单会从需要钥匙卡解锁的补给箱（工程箱、医疗箱、治安箱、服务箱、证据箱、弹药箱）里取材料。判定只读 `modifiedState`，不给缺失的 `LOCK_STATUS` 补默认值——`LockHelper.IsCurrentlyLocked` 会插入默认 false，读档时游戏会把还锁着的箱子当成已解锁直接打开。已用钥匙卡打开的箱子不受影响。
+- 修复：ESC 关闭材料单后按空格会再次弹出窗口。入口按钮加 `TabletUI.NoKeyboardFocus`，开窗/关窗清 EventSystem 选中，并加关闭后 0.2 秒冷却。
+- 配置 `UndergroundExchangeAssistant-3832460122-1.1.18.vdf`（仅 appid/publishedfileid/contentfolder/changenote，未含 title/description/previewfile → 标题、简介、封面均未改）；内容目录 `UndergroundExchangeAssistant-1.1.18-Content/`（`UndergroundExchangeAssistant.dll` 1,084,416 B `DC8CB09F…`、manifest 1.1.18 758 B `65E9B77B…`、preview `A4F43866…` 与 1.1.17 相同）；SteamCMD 返回 Success；线上 `GetPublishedFileDetails`：result=1、`file_size` 3,300,871 = 三件套之和、`time_updated` 2026-11-15 22:54:29（本地时区）、`visibility` 0、`preview_url` 未变。
+- 更新说明见 `UndergroundExchangeAssistant-1.1.18-update.bbcode`。离线验证：Release 构建 0 警告 0 错误；替身测试 85 条断言全过；性能探针显示 `Candidates()` 在含锁箱场景相对 1.1.17 为 −0.012 ms/次、分配 −70 KB/次。未部署到本机 Mods。
+## 2026-11-18 地下交易材料单 1.1.19
+
+- 修复：常驻 2 梦尘与促销 4 梦尘共享材料时，先点一笔、另一笔显示不可用（先点的材料被高优先级交易吃掉）。`MaterialPlan.Create` 改为「桶里已能成交的交易 ∪ 目标」集合模型，逐轮补料直到全部成立；缺料仍报「库存材料不足」，`ConflictingOffer` 退化为兜底。
+- 配置 `UndergroundExchangeAssistant-3832460122-1.1.19.vdf`（仅 appid/publishedfileid/contentfolder/changenote，未含 title/description/previewfile → 标题、简介、封面均未改）；内容目录 `UndergroundExchangeAssistant-1.1.19-Content/`（`UndergroundExchangeAssistant.dll` 1,084,928 B `899860EB…`、manifest 1.1.19 758 B、preview `A4F43866…` 与 1.1.18 相同）；SteamCMD 返回 Success；线上 `GetPublishedFileDetails`：result=1、`file_size` 3,301,383 = 三件套之和、`time_updated` 2026-11-18 15:12:37（本地时区）、`visibility` 0、`preview_url` 未变。
+- 本地部署：`Mods/UndergroundExchangeAssistant/` 三件套已更新（备份 `deploy-backups/20261118-1512-before-1.1.19/`）。离线验证：Release 构建 0 警告 0 错误；替身断言 92 条全过（新增 7 条梦尘共享材料用例）。
+- 更新说明见 `UndergroundExchangeAssistant-1.1.19-update.bbcode`。
+## 2026-11-21 地下交易材料单 1.1.20
+
+- 修复：先点促销（4 份梦尘）再点常驻（2 份梦尘）时提示「垃圾桶已备齐」并拒绝投放。根因是 `ExchangeTransfer.Commit` 的前置检查仍用原生 `GetRequiredItems()` 的单笔视角，桶里 4 份时它认为常驻已够，无视促销会先吃掉；改为与计划层一致的完整结算判断（`ExchangeSimulation.Run(...).Accepted`）。
+- 配置 `UndergroundExchangeAssistant-3832460122-1.1.20.vdf`（仅 appid/publishedfileid/contentfolder/changenote，未含 title/description/previewfile → 标题、简介、封面均未改）；内容目录 `UndergroundExchangeAssistant-1.1.20-Content/`（`UndergroundExchangeAssistant.dll` 1,084,928 B `74A87A5A…`、manifest 1.1.20 758 B、preview `A4F43866…` 与 1.1.19 相同）；SteamCMD 返回 Success；线上 `GetPublishedFileDetails`：result=1、`file_size` 3,301,383 = 三件套之和、`time_updated` 2026-11-21 21:25:17（本地时区）、`visibility` 0、`preview_url` 未变。
+- 离线验证：Release 构建 0 警告 0 错误；替身断言 97 条全过（新增 5 条，含先活动后常驻的 Commit 回归）。
+- 更新说明见 `UndergroundExchangeAssistant-1.1.20-update.bbcode`。本次未做本机 Mods 部署（用户未要求）。

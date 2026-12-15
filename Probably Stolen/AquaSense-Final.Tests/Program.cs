@@ -37,6 +37,7 @@ internal static class Program
         text.gameObject.layer = 5;
         text.rectTransform.pivot = new Vector2(0.5f, 0.5f);
         text.textInfo.linkCount = rows.Length;
+        text.textInfo.characterCount = rows.Length;
         text.textInfo.linkInfo = new TMPro.LinkInfo[rows.Length];
         text.textInfo.characterInfo = new TMPro.CharacterInfo[rows.Length];
         for (var i = 0; i < rows.Length; i++) {
@@ -473,12 +474,15 @@ internal static class Program
                     Check(Math.Abs(rectangles[0].Left - rectangles[1].Left) < 0.001, "fill starts outside the track");
                     var percentagePosition = double.Parse(System.Text.RegularExpressions.Regex.Matches(rows[i], @"<pos=([\d.]+)px>").Last().Groups[1].Value,
                         System.Globalization.CultureInfo.InvariantCulture);
+
                     Check(percentagePosition >= rectangles[0].Left + rectangles[0].Width + 8, "percentage overlaps the track");
                     Check(!rows[i].Contains("<sprite"), "unresolved sprite tags can widen the tooltip");
                 }
                 Check(rows.Select(row => RowWidth(row, GuessTextWidth)).Distinct().Count() == 1, "percentage endpoints differ");
                 for (var i = 1; i < amounts.Length; i++) jug.state.Set("part" + i, 0);
+                Time.realtimeSinceStartupAsDouble += 1; // the analysis cache lives 200 ms
                 var pure = new RichTextBuilder(); Hooks.AfterWaterContainerTooltip(pure, jug);
+
                 var pureRow = CompositionRows(pure).Single();
                 Check(pureRow.Contains("100.00%") && FilledWidth(pureRow) == 40, "pure water should fill the entire track");
             } finally {
@@ -512,9 +516,9 @@ internal static class Program
             var store = PlayerStore.Instance; PlayerStore.Instance = null;
             core.OnUpdate(); Check(HarmonyLib.Harmony.Patches == 0, "patched before store ready");
             PlayerStore.Instance = store; core.OnUpdate(); core.OnUpdate();
-            Check(HarmonyLib.Harmony.Patches == 10, "duplicate or missing patches");
+            Check(HarmonyLib.Harmony.Patches == 13, "duplicate or missing patches");
             core.OnDisable(); core.OnEnable(); core.OnUpdate();
-            Check(HarmonyLib.Harmony.Patches == 20, "reenable failed"); core.OnDisable();
+            Check(HarmonyLib.Harmony.Patches == 26, "reenable failed"); core.OnDisable();
         });
         Test("patch failure rolls back and does not retry every frame", () => {
             HarmonyLib.Harmony.Patches = HarmonyLib.Harmony.Unpatches = 0;
@@ -769,8 +773,8 @@ internal static class Program
             var none = RenderHandler.ColorPalette.None;
             try {
                 var builder = new RichTextBuilder();
-                builder.Add("[label] ", (RenderHandler.ColorPalette)0xFFFFFF);
-                builder.AddLine("water", false, none, false, false, false, false, none, none, none);
+                var feature = new ItemFeature { category = "CATEGORY_WATER_PURITY", Parent = jug, Display = "water", Discovered = true, Match = true };
+                Check(!Hooks.BeforeLabelerLine(builder, feature), "labeler prefix kept the uncoloured line");
                 Hooks.AfterWaterContainerTooltip(builder, jug);
                 var tinted = builder.Slices.Where(x => x.text == "water\n").ToList();
                 Check(tinted.Count == 2, "expected the labeler line and the title tag");
@@ -860,6 +864,7 @@ internal static class Program
                 Check(rows[0].Contains("water:") && rows[1].Contains("chem:") && rows[2].Contains("mineral:"), "rows not sorted by share: " + string.Join(" | ", rows));
                 Check(FilledWidth(rows[0]) == 28 && FilledWidth(rows[1]) == 8 && FilledWidth(rows[2]) == 4, "sorted shares rendered wrong: " + string.Join(" | ", rows));
                 Core.SortCompositionByAmount!.Value = false;
+                Time.realtimeSinceStartupAsDouble += 1; // skip the cached analysis
                 var unsorted = new RichTextBuilder(); Hooks.AfterWaterContainerTooltip(unsorted, jug);
                 var gameOrder = CompositionRows(unsorted);
                 Check(gameOrder[0].Contains("chem:") && gameOrder[1].Contains("water:") && gameOrder[2].Contains("mineral:"), "sort toggle ignored");
@@ -868,6 +873,162 @@ internal static class Program
                 Core.ShowCompositionWithoutScanner!.Value = false;
                 Core.ShowCompositionBars!.Value = false;
                 Liquid.Liquids.Clear();
+            }
+        });
+        Test("faucet fill tops the container instead of stopping at ten litres", () => {
+            Check(Core.FillFromFaucet!.Value, "faucet fill must default on");
+            var jug = Item("water_pitcher", EmporiumEntry.Instance.invWindow);
+            jug.state.Set("LIQUID_CONTAINER_TAG");
+            var amount = 9999999;
+            Hooks.BeforeAddWater(jug, ref amount, true);
+            Check(amount == -1, "faucet fill did not switch to the whole remaining capacity");
+            amount = 5000; Hooks.BeforeAddWater(jug, ref amount, true);
+            Check(amount == 5000, "explicit amounts must be left alone");
+            amount = 9999999; Hooks.BeforeAddWater(jug, ref amount, false);
+            Check(amount == 9999999, "non-range calls must keep the requested volume");
+            var box = Item("storage_box", EmporiumEntry.Instance.invWindow);
+            amount = 9999999; Hooks.BeforeAddWater(box, ref amount, true);
+            Check(amount == 9999999, "non-container items must not be touched");
+            Core.FillFromFaucet!.Value = false;
+            amount = 9999999; Hooks.BeforeAddWater(jug, ref amount, true);
+            Check(amount == 9999999, "toggle off must keep the vanilla amount");
+            Core.FillFromFaucet!.Value = true;
+        });
+        Test("empty container dragged onto a filled one pulls water the other way", () => {
+            Check(Core.PourIntoEmptyContainer!.Value, "reverse pour must default on");
+            var empty = Item("plastic_bottle", EmporiumEntry.Instance.invWindow);
+            var full = Item("water_pitcher", EmporiumEntry.Instance.invWindow);
+            empty.state.Set("LIQUID_CONTAINER_TAG"); full.state.Set("LIQUID_CONTAINER_TAG");
+            Liquid.LiquidDict = null;
+            Liquid.Liquids = new() { new Liquid { identifier = "water", displayName = "water", currentPart = "water", part = "water" } };
+            full.state.Set("water", 1000);
+            WaterHelper.TransferCalls.Clear();
+            try {
+                Check(!Hooks.BeforeTransferLiquid(empty, full), "empty source must not run the vanilla pour");
+                Check(WaterHelper.TransferCalls.Count == 1
+                    && WaterHelper.TransferCalls[0].Source == full
+                    && WaterHelper.TransferCalls[0].Target == empty, "reverse pour missing");
+                WaterHelper.TransferCalls.Clear();
+                Check(Hooks.BeforeTransferLiquid(full, empty), "filled source must keep the vanilla direction");
+                Check(WaterHelper.TransferCalls.Count == 0, "vanilla pour was rewritten");
+                var dropper = Item("dropper", EmporiumEntry.Instance.invWindow);
+                dropper.state.Set("LIQUID_CONTAINER_TAG"); dropper.state.Set("LIQUID_CONTAINER_DROPPER_TAG");
+                Check(Hooks.BeforeTransferLiquid(dropper, full), "dropper path must stay vanilla");
+                Core.PourIntoEmptyContainer!.Value = false;
+                Check(Hooks.BeforeTransferLiquid(empty, full), "toggle off must keep the vanilla direction");
+                Core.PourIntoEmptyContainer!.Value = true;
+            } finally { Liquid.Liquids.Clear(); WaterHelper.TransferCalls.Clear(); }
+        });
+        Test("harmony hooks only bind parameters the target actually has", () => {
+            // Harmony rejects a patch when a hook names __1 on a one-argument method,
+            // and the failure takes the whole patch set down. This table mirrors the
+            // targets installed by Core.InstallPatches.
+            var arity = new Dictionary<string, int> {
+                ["AfterWaterContainerTooltip"] = 2, ["AfterWaterFeatureTooltip"] = 2,
+                ["AfterBasicItemTooltip"] = 0, ["AfterLoadGame"] = 0,
+                ["AfterLiquidTransfer"] = 2, ["AfterLiquidPour"] = 3,
+                ["BeforeAddWater"] = 7, ["BeforeTransferLiquid"] = 2,
+
+                ["AfterFilter"] = 4, ["AfterItemParentChanged"] = 1,
+                ["AfterTooltipTextMesh"] = 0, ["BeforeLabelerLine"] = 2
+            };
+            foreach (var method in typeof(Hooks).GetMethods(
+                         System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic |
+                         System.Reflection.BindingFlags.Static)) {
+                if (!arity.TryGetValue(method.Name, out var count)) continue;
+                foreach (var parameter in method.GetParameters()) {
+                    var name = parameter.Name ?? string.Empty;
+                    if (!name.StartsWith("__", StringComparison.Ordinal) || name.Length < 3) continue;
+                    var digits = name.Substring(2);
+                    if (!int.TryParse(digits, out var index)) continue;
+                    Check(index < count, $"{method.Name} binds {name} but the target has {count} parameter(s)");
+                }
+            }
+        });
+
+        Test("malformed composition link is skipped without breaking the bars", () => {
+            var text = new TMPro.TextMeshProUGUI { text = "AquaSenseCompositionBar:" };
+            var info = text.textInfo;
+            info.characterCount = 1;
+            info.characterInfo = new[] { new TMPro.CharacterInfo { character = ' ', origin = 0f, ascender = 10f, descender = 0f } };
+            info.linkInfo = new[] {
+                new TMPro.LinkInfo { id = "AquaSenseCompositionBar:abc", linkTextfirstCharacterIndex = 0 },
+                new TMPro.LinkInfo { id = "AquaSenseCompositionBar:NaN:63ABA5", linkTextfirstCharacterIndex = 0 },
+                new TMPro.LinkInfo { id = "AquaSenseCompositionBar:Infinity:63ABA5", linkTextfirstCharacterIndex = 0 },
+                new TMPro.LinkInfo { id = "AquaSenseCompositionBar:0.5:63ABA5", linkTextfirstCharacterIndex = 0 }
+            };
+            info.linkCount = 4;
+            var bars = text.gameObject.AddComponent<TooltipCompositionBars>();
+            bars.Queue(text);
+            bars.Tick();
+            Check(text.transform.children.Count == 1, "malformed link must be skipped instead of drawn");
+            var track = (RectTransform)text.transform.children[0];
+            Check(track.children.Single().gameObject.activeSelf,
+                "a valid link after the malformed one must still draw");
+        });
+        Test("liquid transfer invalidates the cached analysis", () => {
+            var jug = Item("water_pitcher", EmporiumEntry.Instance.invWindow);
+            Liquid.LiquidDict = null;
+            Liquid.Liquids = new() {
+                new Liquid { identifier = "water", displayName = "water", currentPart = "water", part = "water" },
+                new Liquid { identifier = "chem", displayName = "chem", currentPart = "chem", part = "chem" },
+            };
+            jug.state.Set("water", 750);
+            jug.state.Set("chem", 250);
+            Core.ShowCompositionWithoutScanner!.Value = true;
+            try {
+                var first = new RichTextBuilder();
+                Hooks.AfterWaterContainerTooltip(first, jug);
+                var before = CompositionRows(first);
+                Check(before[0].Contains("water"), "first probe did not start with the larger share");
+                jug.state.Set("water", 250);
+                jug.state.Set("chem", 750);
+                Hooks.AfterLiquidTransfer(jug, jug);
+                var second = new RichTextBuilder();
+                Hooks.AfterWaterContainerTooltip(second, jug);
+                var after = CompositionRows(second);
+                Check(after[0].Contains("chem"),
+                    "the tooltip kept the pre-pour analysis: " + string.Join(" | ", after));
+            } finally {
+                Core.ShowCompositionWithoutScanner!.Value = false;
+                Liquid.Liquids.Clear();
+            }
+        });
+        Test("stuck filter recovery does not stop the inventory scan", () => {
+            var recovery = typeof(Hooks).GetField("_retryFilterRecovery",
+                BindingFlags.NonPublic | BindingFlags.Static);
+            var nextScan = typeof(Hooks).GetField("_nextFullScanAt",
+                BindingFlags.NonPublic | BindingFlags.Static);
+            Check(recovery != null && nextScan != null, "maintenance fields missing");
+            try {
+                // The first call adopts the store and clears maintenance state, so
+                // install the failing recovery afterwards and force a fresh scan.
+                Frames(1);
+                nextScan!.SetValue(null, 0f);
+                recovery!.SetValue(null, (Func<bool>)(() => false));
+                Frames(1);
+                Check((float)nextScan.GetValue(null)! > 0f,
+                    "a failing recovery must not freeze the periodic inventory scan");
+            } finally {
+                recovery!.SetValue(null, null);
+            }
+        });
+        Test("measurement failure drops the cached measuring node", () => {
+            var measure = typeof(Hooks).GetMethod("MeasureTextWidth",
+                BindingFlags.NonPublic | BindingFlags.Static);
+            var hasNode = typeof(Hooks).GetField("_measureHasNode",
+                BindingFlags.NonPublic | BindingFlags.Static);
+            Check(measure != null && hasNode != null, "measurement helpers missing");
+            var render = RenderHandler.current;
+            RenderHandler.current = new RenderHandler();
+            TMPro.TextMeshProUGUI.PreferredWidthProvider = _ => throw new InvalidOperationException("boom");
+            hasNode!.SetValue(null, true);
+            try {
+                measure!.Invoke(null, new object[] { "measure-failure-probe" });
+                Check(!(bool)hasNode.GetValue(null)!, "a failed probe must clear the node flag");
+            } finally {
+                TMPro.TextMeshProUGUI.PreferredWidthProvider = null;
+                RenderHandler.current = render;
             }
         });
         Console.WriteLine($"{passed} scenarios passed");

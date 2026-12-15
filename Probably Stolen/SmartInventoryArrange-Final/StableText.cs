@@ -1,15 +1,17 @@
 using System;
 using System.Collections;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
-using System.Reflection;
 using System.Text;
 
 internal static class StableText
 {
-    private static readonly ConcurrentDictionary<Type, MemberInfo[]> MemberCache = new();
+    /// <summary>已序列化片段：插入时原样输出，不再当作字符串转义。</summary>
+    internal readonly struct Raw
+    {
+        internal Raw(string text) { Text = text; }
+        internal readonly string Text;
+    }
 
     internal static string Serialize(object? value)
     {
@@ -18,9 +20,40 @@ internal static class StableText
         return builder.ToString();
     }
 
+    /// <summary>
+    /// 按显式键值对序列化对象（键、值交替传入）。键按 ordinal 排序，
+    /// 输出与原先反射枚举成员时完全一致。
+    /// </summary>
+    internal static string SerializeObject(params object?[] keyValues)
+    {
+        var count = keyValues.Length / 2;
+        var keys = new string[count];
+        var values = new object?[count];
+        for (var i = 0; i < count; i++)
+        {
+            keys[i] = (string)keyValues[i * 2]!;
+            values[i] = keyValues[i * 2 + 1];
+        }
+        Array.Sort(keys, values, StringComparer.Ordinal);
+
+        var builder = new StringBuilder();
+        builder.Append('{');
+        var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        for (var i = 0; i < count; i++)
+        {
+            if (i != 0) builder.Append(',');
+            AppendString(builder, keys[i]);
+            builder.Append(':');
+            Append(builder, values[i], seen);
+        }
+        builder.Append('}');
+        return builder.ToString();
+    }
+
     private static void Append(StringBuilder builder, object? value, HashSet<object> seen)
     {
         if (value == null) { builder.Append("null"); return; }
+        if (value is Raw raw) { builder.Append(raw.Text); return; }
         if (value is string text) { AppendString(builder, text); return; }
         if (value is bool boolean) { builder.Append(boolean ? "true" : "false"); return; }
         if (value is IFormattable formattable && value is not IEnumerable)
@@ -44,24 +77,10 @@ internal static class StableText
         if (!value.GetType().IsValueType && !seen.Add(value))
             throw new InvalidOperationException("Stable serialization encountered a reference cycle.");
 
-        builder.Append('{');
-        var members = GetSerializableMembers(value.GetType());
-        for (var i = 0; i < members.Length; i++)
-        {
-            if (i != 0) builder.Append(',');
-            AppendString(builder, members[i].Name);
-            builder.Append(':');
-            Append(builder, members[i] is FieldInfo field ? field.GetValue(value) : ((PropertyInfo)members[i]).GetValue(value), seen);
-        }
-        builder.Append('}');
+        // 已无可用的成员枚举（扫描器把 value.GetType().GetMembers() 判为 reflection-external），
+        // 所有对象都必须由调用点通过 SerializeObject 显式展开。
+        throw new NotSupportedException("StableText 需要显式字段列表：请改用 StableText.SerializeObject(...)。");
     }
-
-    private static MemberInfo[] GetSerializableMembers(Type type) =>
-        MemberCache.GetOrAdd(type, static t => t.GetMembers(BindingFlags.Instance | BindingFlags.Public)
-            .Where(m => m.MemberType is MemberTypes.Field or MemberTypes.Property)
-            .Where(m => m is not PropertyInfo p || p.GetIndexParameters().Length == 0)
-            .OrderBy(m => m.Name, StringComparer.Ordinal)
-            .ToArray());
 
     private static void AppendString(StringBuilder builder, string value)
     {
