@@ -28,43 +28,42 @@ internal sealed class MaterialPlan
 
     // Candidates arrive in consumption preference order. Materials that are
     // already in the trashcan are reused; only the missing units are added.
+    // 桶里已经能满足的交易与目标本身一起构成"本次投放必须成立"的集合：共享材料
+    // 的几笔按优先级顺序结算，只保证目标的话，先点的那笔会被高优先级交易吃掉
+    // （2 份与 4 份梦尘就是这样），玩家只能手动补第二笔。
     internal static MaterialPlan Create(IReadOnlyList<Offer> offers, Offer target,
         IReadOnlyList<Entry> trash, IReadOnlyList<GameItem> candidates)
     {
         var before = ExchangeSimulation.Run(offers, trash);
-        var initial = ExchangeSimulation.Run(offers, trash, target.Id);
-        if (initial.Complete)
+        if (before.Accepted.TryGetValue(target.Id, out var alreadyPrepared))
             return new MaterialPlan(PlanStatus.AlreadyPrepared,
-                lostBayContents: GameMaterials.LostBayContents(initial.Matched));
+                lostBayContents: GameMaterials.LostBayContents(alreadyPrepared));
+        var required = new HashSet<string>(before.Accepted.Keys) { target.Id };
         var additions = new List<GameItem>();
         for (int guard = 0; guard <= 64; guard++)
         {
             var entries = WithAdditions(trash, additions);
-            var atTarget = ExchangeSimulation.Run(offers, entries, target.Id);
-            if (atTarget.Complete)
+            var settled = ExchangeSimulation.Run(offers, entries);
+            if (required.All(id => settled.Accepted.ContainsKey(id)))
             {
-                if (additions.Count == 0)
-                    return new MaterialPlan(PlanStatus.AlreadyPrepared,
-                        lostBayContents: GameMaterials.LostBayContents(atTarget.Matched));
-                var after = ExchangeSimulation.Run(offers, entries);
-                if (!after.Accepted.ContainsKey(target.Id)) return new MaterialPlan(PlanStatus.ConflictingOffer);
-                if (before.Accepted.Keys.Any(id => !after.Accepted.ContainsKey(id)))
-                    return new MaterialPlan(PlanStatus.ConflictingOffer);
                 // Higher priority bars may eat part of what we add; everything a
                 // trade consumes is fine, only leftovers would be cleaned away.
-                var consumed = after.Accepted.Values.SelectMany(matched => matched).ToList();
+                var consumed = settled.Accepted.Values.SelectMany(matched => matched).ToList();
                 var trimmed = ConsumedOnly(consumed, additions);
                 if (trimmed.Count != additions.Count)
                 {
                     additions = trimmed;
                     continue;
                 }
+                if (additions.Count == 0)
+                    return new MaterialPlan(PlanStatus.AlreadyPrepared,
+                        lostBayContents: GameMaterials.LostBayContents(consumed));
                 var placements = FindPlacements(additions);
                 if (placements == null) return new MaterialPlan(PlanStatus.NoSpace);
                 return new MaterialPlan(PlanStatus.Ready, additions, placements,
                     GameMaterials.LostBayContents(consumed));
             }
-            var chosen = Choose(additions, candidates, trash, atTarget, target);
+            var chosen = ChooseFor(offers, required, settled, entries, trash, candidates, additions);
             if (chosen == null) return new MaterialPlan(PlanStatus.MissingMaterials);
             additions.Add(chosen);
         }
@@ -90,6 +89,23 @@ internal sealed class MaterialPlan
         => additions.Count == 0
             ? trash.ToList()
             : trash.Concat(additions.SelectMany(GameMaterials.EntriesFor)).ToList();
+
+    // 只给"还缺材料"的那几笔补，优先级高的先补：结算顺序决定谁先吃材料。
+    private static GameItem? ChooseFor(IReadOnlyList<Offer> offers, IReadOnlyCollection<string> required,
+        ExchangeSimulation.Settlement settled, IReadOnlyList<Entry> entries, IReadOnlyList<Entry> trash,
+        IReadOnlyList<GameItem> candidates, IReadOnlyList<GameItem> additions)
+    {
+        foreach (var offer in offers
+                     .Where(offer => required.Contains(offer.Id) && !settled.Accepted.ContainsKey(offer.Id))
+                     .OrderByDescending(offer => offer.Priority))
+        {
+            // Run(stopAt) 的 Remaining 就是这笔处理前的池，正是 Choose 需要的输入。
+            var atOffer = ExchangeSimulation.Run(offers, entries, offer.Id);
+            var chosen = Choose(additions, candidates, trash, atOffer, offer);
+            if (chosen != null) return chosen;
+        }
+        return null;
+    }
 
     private static GameItem? Choose(IReadOnlyList<GameItem> additions, IReadOnlyList<GameItem> candidates,
         IReadOnlyList<Entry> trash, ExchangeSimulation.Settlement atTarget, Offer target)

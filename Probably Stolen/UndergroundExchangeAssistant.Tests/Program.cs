@@ -182,7 +182,18 @@ internal static class Program
         var blocker = new PaperPointerBlocker();
         var data = new UnityEngine.EventSystems.PointerEventData();
         blocker.OnBeginDrag(data);
-        Check(data.Used, "paper swallows drag");
+        Check(data.Used, "drag starting on paper does not move the bin");
+        var camera = new UnityEngine.Camera();
+        ItemMouseDragHandler.current = new ItemMouseDragHandler();
+        Check(blocker.IsRaycastLocationValid(default, camera), "idle paper receives clicks");
+        ItemMouseDragHandler.current.IsDraggingItem = true;
+        Check(!blocker.IsRaycastLocationValid(default, camera), "dragged item passes through paper to bin");
+        ItemMouseDragHandler.current.IsDraggingItem = false;
+        ItemMultiSelectHandler.current = new ItemMultiSelectHandler { IsGroupDragging = true };
+        Check(!blocker.IsRaycastLocationValid(default, camera), "group drop passes through paper to bin");
+        ItemMultiSelectHandler.current = null;
+        Check(blocker.IsRaycastLocationValid(default, camera), "paper accepts clicks after drop or cancel");
+        ItemMouseDragHandler.current = null;
 
         Console.WriteLine("PaperHover");
         var highlight = new UnityEngine.GameObject();

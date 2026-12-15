@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 
 namespace UndergroundExchangeAssistant;
 
@@ -170,7 +169,7 @@ internal static class GameMaterials
         foreach (var root in roots) if (visited.Add(root)) queue.Enqueue(root);
         var kept = new List<(GameItem Item, int Rank, float Durability, int Container, int Direct)>();
         var seenItems = new HashSet<GameItem>();
-        int stateSkipped = 0, ownedSkipped = 0, machineSkipped = 0, installedSkipped = 0, keepSkipped = 0;
+        int stateSkipped = 0, ownedSkipped = 0, lockedSkipped = 0, machineSkipped = 0, installedSkipped = 0, keepSkipped = 0;
         while (queue.Count > 0)
         {
             var inventory = queue.Dequeue();
@@ -192,6 +191,12 @@ internal static class GameMaterials
                     // smuggler's compartment) also use the machinery window
                     // style, so the style cannot be used to detect machines.
                     if (!OwnedByPlayer(item)) { ownedSkipped++; continue; }
+                    // 需要钥匙卡解锁的补给箱（工程箱、医疗箱、治安箱、服务箱、
+                    // 证据箱、弹药箱）是上锁容器，里面是玩家还没打开的战利品：
+                    // 整格不再向下递归，箱内物品也不进入候选。
+                    if (IsLockedContainer(item)) { lockedSkipped++; continue; }
+                    // Empty seed packets are tagged as SEED in the base game but contain no seeds.
+                    if (item.identifier == "nutrifruit_seed_packet" && item.FindAllChildItems().Count == 0) continue;
                     if (item.IsGameItemType("MACHINE") || item.IsTag(MachineHelper.STANDARD_MACHINE_TAG))
                     {
                         machineSkipped++;
@@ -232,10 +237,11 @@ internal static class GameMaterials
         int nestedCount = kept.Count(candidate => !direct.Contains(candidate.Item));
         string summary = "材料扫描：库存根 " + roots.Count + "，候选 " + kept.Count + "，其中嵌套容器 "
             + nestedCount;
+        if (lockedSkipped > 0) summary += "，跳过上锁补给箱 " + lockedSkipped;
         if (kept.Count == 0)
-            summary += "（状态异常 " + stateSkipped + "，非玩家所有 " + ownedSkipped + "，机器 "
-                + machineSkipped + "，已安装过滤 " + installedSkipped + "，其它过滤 " + keepSkipped
-                + "）；明细 " + RootSummary(roots);
+            summary += "（状态异常 " + stateSkipped + "，非玩家所有 " + ownedSkipped + "，上锁补给箱 "
+                + lockedSkipped + "，机器 " + machineSkipped + "，已安装过滤 " + installedSkipped
+                + "，其它过滤 " + keepSkipped + "）；明细 " + RootSummary(roots);
         LogMessageOnce(summary);
         return kept
             .OrderBy(candidate => candidate.Rank)
@@ -295,6 +301,37 @@ internal static class GameMaterials
                     || parent.IsGameItemType("MACHINE"));
         }
         catch { return true; }
+    }
+
+    // 需要钥匙卡解锁的补给箱：游戏在生成工程箱、医疗箱、治安箱、服务箱、证据箱
+    // 和弹药箱时写入 LOCKED_CONTAINER_TAG 与 LOCK_STATUS。老存档可能缺
+    // LOCK_STATUS，所以再用内容窗口的锁定状态与箱内物品的 ITEM_BEHIND_LOCK_TAG
+    // 兜底。已用钥匙卡打开的箱子（LOCK_STATUS=false，箱内 tag 已清除）照常取材。
+    // 判定只读 modifiedState：LockHelper.IsCurrentlyLocked 走 GetTagReadonly，
+    // 会给缺失的 tag 建一个默认 false 并留在存档里，读档时 LockUpContainer 会据此
+    // 把还锁着的箱子当成已解锁直接打开。
+    private static bool IsLockedContainer(GameItem item)
+    {
+        try
+        {
+            // 只有容器才可能是补给箱：这一句让普通物品只付出一次属性读取，
+            // 不必进 tag 字典。
+            var window = item.contentWindow;
+            if (window == null) return false;
+            if (!item.IsTag(LockHelper.LOCKED_CONTAINER_TAG)) return false;
+            if (item.modifiedState.dict.TryGetValue(LockHelper.LOCK_STATUS, out var status)
+                && status.GetBool()) return true;
+            if (window.isLocked) return true;
+            if (window.child is GameInventory grid)
+                foreach (var child in SafeChildItems(grid))
+                    if (child.IsTag(LockHelper.ITEM_BEHIND_LOCK_TAG)) return true;
+            return false;
+        }
+        catch
+        {
+            // 状态读不出来时按锁着处理：宁可少取，也不动玩家没打开的箱子。
+            return true;
+        }
     }
 
     // Filters installed in a filter container (water pitcher) are equipment,
@@ -397,17 +434,14 @@ internal static class GameMaterials
     {
         try
         {
-            for (var type = inventory.GetType(); type != null && type != typeof(object); type = type.BaseType)
+            // ModReflect 沿运行时类型与基类查找字段，等价于原先手工沿 BaseType 遍历，
+            // 但不依赖把 Type 存进变量再做成员查找（扫描器视为计算得到的类型）。
+            if (ModReflect.Get(inventory, "items") is IEnumerable list)
             {
-                var field = type.GetField("items",
-                    BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-                if (field?.GetValue(inventory) is IEnumerable list)
-                {
-                    var result = new List<GameItem>();
-                    foreach (var entry in list)
-                        if (entry is GameItem item) result.Add(item);
-                    return result;
-                }
+                var result = new List<GameItem>();
+                foreach (var entry in list)
+                    if (entry is GameItem item) result.Add(item);
+                return result;
             }
         }
         catch

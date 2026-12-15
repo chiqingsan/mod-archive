@@ -16,15 +16,20 @@ internal sealed class ExchangeTransfer : IDisposable
     internal IReadOnlyList<SlotMarker> Placements { get; private set; } = Array.Empty<SlotMarker>();
     // How many items inside a smuggler bay would be lost to this exchange.
     internal int LostBayContents { get; private set; }
+    internal int Available { get; private set; }
+    internal int Required { get; private set; }
 
     private readonly string offerId = "";
     private readonly List<Move> moves = new();
 
     private sealed class Move
     {
-        internal GameItem Placed = null!;
         internal GameItem Material = null!;
-        internal GameInventory? Source;
+        internal GameItem Placed = null!;
+        internal GameInventory Source = null!;
+        internal GridShape SourceShape = null!;
+        internal int SourceCount;
+        internal int Amount;
     }
 
     internal ExchangeTransfer(string id) : this(id, BuildContext()) { }
@@ -71,6 +76,9 @@ internal sealed class ExchangeTransfer : IDisposable
             Reason = "交易已刷新";
             return;
         }
+        var atTarget = ExchangeSimulation.Run(context.Offers, context.Trash, target.Id);
+        Available = atTarget.Matched.Count;
+        Required = target.Conditions.Length;
         var plan = MaterialPlan.Create(context.Offers, target, context.Trash, context.Candidates);
         Materials = plan.Materials;
         Placements = plan.Placements;
@@ -119,69 +127,108 @@ internal sealed class ExchangeTransfer : IDisposable
     {
         if (Reason.Length != 0) throw new InvalidOperationException(Reason);
         var entry = EmporiumEntry.Instance;
-        if (entry == null || entry.trashcan == null) throw new InvalidOperationException("垃圾桶尚未就绪");
+        if (entry?.trashcan == null) throw new InvalidOperationException("垃圾桶尚未就绪");
         var trashcan = entry.trashcan;
         var manager = PlayerStore.Instance?.exchangeManager;
         if (manager == null) throw new InvalidOperationException("交易尚未就绪");
-        var offers = GameMaterials.ActiveOffers(manager);
-        var target = offers.FirstOrDefault(offer => offer.Id == offerId)?.Native;
-        if (target == null) throw new InvalidOperationException("交易已刷新");
-        var before = new HashSet<GameItem>(GameMaterials.TrashEntries(trashcan).Select(entry2 => entry2.Item));
-        ReportTrashGridOnce(entry, trashcan, before.Count);
+        var grid = GameMaterials.TrashGrid();
+        if (grid == null) throw new InvalidOperationException("垃圾桶尚未就绪");
+
+        // Replan against the live inventory and trashcan immediately before
+        // moving anything. A stale row must never use an old source or slot.
+        var context = CreateContext();
+        var targetOffer = context.Offers.FirstOrDefault(offer => offer.Id == offerId);
+        if (targetOffer == null) throw new InvalidOperationException("交易已刷新");
+        var plan = MaterialPlan.Create(context.Offers, targetOffer, context.Trash, context.Candidates);
+        if (plan.Status != PlanStatus.Ready)
+            throw new InvalidOperationException(plan.Status switch
+            {
+                PlanStatus.AlreadyPrepared => "垃圾桶已备齐",
+                PlanStatus.MissingMaterials => "库存材料不足",
+                PlanStatus.NoSpace => "垃圾桶空间不足",
+                _ => "材料与其他交易冲突",
+            });
+
+        Materials = plan.Materials;
+        Placements = plan.Placements;
+        LostBayContents = plan.LostBayContents;
+        var liveAtTarget = ExchangeSimulation.Run(context.Offers, context.Trash, targetOffer.Id);
+        Available = liveAtTarget.Matched.Count;
+        Required = targetOffer.Conditions.Length;
+        if (Materials.Count != Placements.Count) throw new InvalidOperationException("投放计划已失效");
+
+        var beforeSettlement = ExchangeSimulation.Run(context.Offers, context.Trash);
+        var currentTrash = new HashSet<GameItem>(GameMaterials.TrashEntries(trashcan).Select(item => item.Item));
+        ReportTrashGridOnce(entry, trashcan, currentTrash.Count);
         try
         {
-            if (target.GetRequiredItems().Count == target.conditions.Count)
-                throw new InvalidOperationException("垃圾桶已备齐");
-            for (int index = 0; index < Materials.Count; index++)
+            var markers = new List<SlotMarker>(Materials.Count);
+            for (int i = 0; i < Materials.Count; i++)
             {
-                var material = Materials[index];
+                var material = Materials[i];
                 var source = material.parentInventory;
-                if (source == null) throw new InvalidOperationException("材料已不在库存中");
-                int left;
+                var planned = Placements[i];
+                if (source == null || planned.itemGridShape == null)
+                    throw new InvalidOperationException("材料已不在库存中");
+                var marker = grid.TryInventorySlot(material, 1, planned.itemGridShape);
+                if (marker.targetItem != null || marker.numTransfer != 1)
+                    throw new InvalidOperationException("垃圾桶空间已变化，请重新计算");
+                markers.Add(marker);
+            }
+
+            for (int i = 0; i < Materials.Count; i++)
+            {
+                var material = Materials[i];
+                var source = material.parentInventory;
+                var sourceMarker = source.GetItemInventorySlot(material);
+                var move = new Move
+                {
+                    Material = material,
+                    Placed = material,
+                    Source = source,
+                    SourceShape = new GridShapeBuilder(sourceMarker.itemGridShape).Build(),
+                    SourceCount = material.unitCount,
+                    Amount = 1,
+                };
+                moves.Add(move);
+                var marker = markers[i];
+                int accepted;
                 try
                 {
-                    // Native placement path: walks the trashcan item's own
-                    // window, so the materials land in the same grid that the
-                    // game's own exchange scan reads.
-                    left = GraphUtils.TryAcceptAll(trashcan, material, 1);
+                    accepted = marker.TryAcceptOnce(1);
                 }
-                catch (Exception)
+                catch
                 {
-                    // The call can throw after the unit already left the source
-                    // inventory; remember anything that did make it in so the
-                    // catch below can hand it back.
-                    RecordNew(trashcan, before, material, source);
+                    move.Placed = marker.item;
                     throw;
                 }
-                RecordNew(trashcan, before, material, source);
-                if (left != 0) throw new InvalidOperationException("垃圾桶空间不足");
+                move.Placed = marker.item;
+                if (accepted != 1 || !ReferenceEquals(move.Placed.parentInventory, grid))
+                    throw new InvalidOperationException("材料未能放入预留位置");
             }
-            if (target.GetRequiredItems().Count != target.conditions.Count)
+
+            var afterEntries = GameMaterials.TrashEntries(trashcan);
+            var afterSettlement = ExchangeSimulation.Run(context.Offers, afterEntries);
+            bool retained = beforeSettlement.Accepted.Keys.All(id => afterSettlement.Accepted.ContainsKey(id));
+            var consumedItems = new HashSet<GameItem>(afterSettlement.Accepted.Values
+                .SelectMany(matched => matched).Select(item => item.Item));
+            bool additionsConsumed = moves.All(move => consumedItems.Contains(move.Placed));
+            if (!afterSettlement.Accepted.ContainsKey(offerId) || !retained || !additionsConsumed)
             {
-                var trash = GameMaterials.TrashEntries(trashcan);
                 Debug.LogWarning($"[UndergroundExchange] 投放后校验失败 id={offerId} " +
-                    $"native={target.GetRequiredItems().Count}/{target.conditions.Count} " +
+                    $"retained={retained} additionsConsumed={additionsConsumed} " +
                     $"moves=[{string.Join(",", moves.Select(move => Describe(move.Placed)))}] " +
-                    $"trash=[{string.Join(",", trash.Select(entry2 => Describe(entry2.Item)))}]");
+                    $"trash=[{string.Join(",", afterEntries.Select(item => Describe(item.Item)))}]");
                 throw new InvalidOperationException("投放后交易匹配发生变化");
             }
         }
-        catch
+        catch (Exception error)
         {
-            ReturnMoves(trashcan);
+            if (!ReturnMoves(trashcan, out string rollbackError))
+                throw new InvalidOperationException("投放失败且无法确认全部材料已归还，请检查材料桶和来源库存。" + rollbackError, error);
             throw;
         }
         moves.Clear();
-    }
-
-    private void RecordNew(GameItem trashcan, HashSet<GameItem> before, GameItem material, GameInventory? source)
-    {
-        foreach (var entry in GameMaterials.TrashEntries(trashcan))
-        {
-            if (!before.Add(entry.Item)) continue;
-            if (entry.Parent != null) continue;
-            moves.Add(new Move { Placed = entry.Item, Material = material, Source = source });
-        }
     }
 
     // Diagnostic: on loaded saves EmporiumEntry.trashcanInvElement and the grid
@@ -211,45 +258,78 @@ internal sealed class ExchangeTransfer : IDisposable
     private static string Describe(GameItem? item)
     {
         if (item == null) return "null";
-        string parent;
-        try { parent = item.parentInventory == null ? "none" : item.parentInventory.GetType().Name; }
-        catch { parent = "?"; }
+        string parent = item.parentInventory?.GetType().Name ?? "none";
         return item.identifier + "@" + parent;
     }
 
-    private void ReturnMoves(GameItem trashcan)
+    private bool ReturnMoves(GameItem trashcan, out string error)
     {
-        // Hand back only the units this commit put in. Never destroy anything:
-        // if no inventory has room the item is logged instead of deleted.
-        var inTrash = new HashSet<GameItem>(GameMaterials.TrashEntries(trashcan).Select(entry2 => entry2.Item));
+        error = "";
         for (int i = moves.Count - 1; i >= 0; i--)
         {
             var move = moves[i];
-            var placed = move.Placed;
             try
             {
-                if (placed == null) continue;
-                if (placed.parentInventory != null && inTrash.Contains(placed))
+                var placed = move.Placed;
+                if (placed == null)
                 {
+                    error += "；有一项材料的接收状态无法确认";
+                    continue;
+                }
+
+                if (!ReferenceEquals(placed.parentInventory, null))
+                {
+                    var trashEntries = GameMaterials.TrashEntries(trashcan);
+                    bool stillInTrash = trashEntries.Any(entry => ReferenceEquals(entry.Item, placed));
+                    if (!stillInTrash)
+                    {
+                        // The original reference can remain in its source after
+                        // a failed split callback. It is safe to treat as unmoved
+                        // only when its count also matches the pre-move snapshot.
+                        if (ReferenceEquals(placed.parentInventory, move.Source)
+                            && ReferenceEquals(placed, move.Material)
+                            && placed.unitCount == move.SourceCount) continue;
+                        error += "；材料已移动到未知库存或来源数量已变化：" + placed.identifier;
+                        continue;
+                    }
                     try { placed.parentInventory.Expel(placed); }
                     catch (Exception exception)
                     {
-                        // The trashcan's sprite refresh can throw after the item
-                        // already left the grid; the removal itself still ran.
-                        Debug.LogWarning("[UndergroundExchange] 取出材料时游戏刷新异常（物品已取出）：" + exception.Message);
+                        Debug.LogWarning("[UndergroundExchange] 回滚取回材料时出错：" + exception);
+                    }
+                    if (placed.parentInventory != null)
+                    {
+                        error += "；无法从垃圾桶取回：" + placed.identifier;
+                        continue;
                     }
                 }
-                if (placed.parentInventory != null) continue;
-                if (move.Source != null && GraphUtils.TryAcceptAll(move.Source, placed, 1) == 0) continue;
+
+                if (!ReferenceEquals(move.Material, placed)
+                    && ReferenceEquals(move.Material.parentInventory, move.Source))
+                {
+                    SlotMarker.StackItemUnchecked(placed, move.Material, move.Amount);
+                    if (placed.parentInventory == null && move.Material.unitCount == move.SourceCount)
+                        continue;
+                    error += "；无法合并回原物品：" + move.Material.identifier;
+                    continue;
+                }
+
+                var restore = move.Source.TryInventorySlot(placed, move.Amount, move.SourceShape);
+                if (restore.targetItem == null && restore.numTransfer >= move.Amount
+                    && restore.TryAcceptOnce(move.Amount) == move.Amount
+                    && ReferenceEquals(placed.parentInventory, move.Source))
+                    continue;
+
                 if (ReturnToPlayer(placed)) continue;
-                Debug.LogError("[UndergroundExchange] 无法归还材料，已放弃移动：" + placed.identifier);
+                error += "；无法放回来源库存：" + placed.identifier;
             }
             catch (Exception exception)
             {
-                Debug.LogError("[UndergroundExchange] 归还材料失败：" + exception);
+                error += "；归还异常：" + exception.Message;
             }
         }
         moves.Clear();
+        return error.Length == 0;
     }
 
     private static bool ReturnToPlayer(GameItem item)
@@ -264,7 +344,9 @@ internal sealed class ExchangeTransfer : IDisposable
         foreach (var node in nodes)
         {
             if (node == null) continue;
-            if (GraphUtils.CanAccept(node, item) && GraphUtils.TryAcceptAll(node, item, 1) == 0) return true;
+            int amount = item.unitCount;
+            if (GraphUtils.CanAccept(node, item) && GraphUtils.TryAcceptAll(node, item, amount) == 0
+                && item.parentInventory != null && item.unitCount == amount) return true;
         }
         return false;
     }

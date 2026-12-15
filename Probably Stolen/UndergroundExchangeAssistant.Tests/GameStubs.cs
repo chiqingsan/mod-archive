@@ -1,9 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 
 namespace UnityEngine
 {
+    public struct Vector2 { }
+    public class Camera { }
+    public interface ICanvasRaycastFilter { bool IsRaycastLocationValid(Vector2 screenPoint, Camera eventCamera); }
     public class MonoBehaviour { }
     public class GameObject { public bool activeSelf = true; public void SetActive(bool value) => activeSelf = value; }
     public static class Debug
@@ -23,7 +27,14 @@ namespace UnityEngine.EventSystems
     public interface IEndDragHandler { void OnEndDrag(PointerEventData data); }
 }
 
-public class TagState { public int Value; public int GetInt() => Value; }
+public class TagState
+{
+    public int Value;
+    public bool Bool;
+    public int GetInt() => Value;
+    public bool GetBool() => Bool;
+    public TagState Clone() => (TagState)MemberwiseClone();
+}
 public class TagSystem { public Dictionary<string, TagState> dict = new(); public TagSystem Clone() => new(); }
 
 public enum WindowStyle { Classic, Machinery }
@@ -31,10 +42,25 @@ public enum WindowStyle { Classic, Machinery }
 public class PixelWindow : GraphNodeStorage
 {
     public WindowStyle style;
+    // LockHelper.LockUpContainer keeps the crate's grid closed through this flag.
+    public bool isLocked;
     // Real PixelWindow exposes its attached inventory as child/children.
     public GraphNodeStorage? child;
     public override List<GraphNodeStorage> children
         => child == null ? new List<GraphNodeStorage>() : new List<GraphNodeStorage> { child };
+}
+
+// Mirrors LockHelper's supply-crate bookkeeping: the crate carries
+// LOCKED_CONTAINER_TAG and LOCK_STATUS, its contents stay behind the lock.
+public static class LockHelper
+{
+    public const string LOCKED_CONTAINER_TAG = "LOCKED_CONTAINER_TAG";
+    public const string ITEM_BEHIND_LOCK_TAG = "ITEM_BEHIND_LOCK_TAG";
+    public const string LOCK_STATUS = "LOCK_STATUS";
+
+    public static bool IsCurrentlyLocked(GameItem item)
+        => GeneralHelper.IsItemOwned(item) && item.IsTag(LOCKED_CONTAINER_TAG)
+            && item.GetTagReadonly(LOCK_STATUS).GetBool();
 }
 
 public class GridShape
@@ -82,6 +108,10 @@ public class GameInventory : GraphNodeStorage
         items.Add(i); i.parentInventory = this;
         return true;
     }
+    public virtual SlotMarker TryInventorySlot(GameItem item, int amount, GridShape shape)
+        => new() { item = item, inventory = this, itemGridShape = shape, numTransfer = Math.Min(amount, item.MaxNumRemove()) };
+    public virtual SlotMarker GetItemInventorySlot(GameItem item)
+        => TryInventorySlot(item, item.unitCount, item.modifiedShape);
     public SlotMarker GetIncompleteItemInventorySlot(GameItem i) => new() { item = i, inventory = this };
     public Action<GameItem, GameInventory, SlotMarker>? onSlotChangeAmountItemFunc;
 }
@@ -114,7 +144,7 @@ public class GameGridInventory : GameInventory
         return null;
     }
 
-    public SlotMarker TryInventorySlot(GameItem i, int amount, GridShape shape)
+    public override SlotMarker TryInventorySlot(GameItem i, int amount, GridShape shape)
     {
         var marker = new SlotMarker { item = i, inventory = this, itemGridShape = shape };
         if (shape.x < 0 || shape.y < 0
@@ -135,6 +165,16 @@ public class SlotMarker
         if (item == null || inventory == null || itemGridShape == null || numTransfer < 1) return 0;
         item.modifiedShape = itemGridShape;
         return inventory.UncheckedAccept(item) ? item.unitCount : 0;
+    }
+
+    public static void StackItemUnchecked(GameItem item, GameItem targetItem, int amount = -1)
+    {
+        if (amount < 0) amount = item.unitCount;
+        targetItem.unitCount += amount;
+        item.unitCount -= amount;
+        targetItem.Validate();
+        item.Validate();
+        if (item.unitCount < 1) item.parentInventory?.Expel(item);
     }
 
     public int TryAcceptOnce(int amount = -1)
@@ -187,6 +227,10 @@ public class GameItem : GraphNodeStorage
     public readonly HashSet<string> tags = new();
     public void EnableTag(string tag) => tags.Add(tag);
     public bool IsTag(string tag) => tags.Contains(tag) || (tag == "STANDARD_MACHINE_TAG" && machine);
+    // Native GetTag inserts a default state for a missing tag, so a save without
+    // LOCK_STATUS reads as false instead of throwing.
+    public TagState GetTagReadonly(string tag)
+        => modifiedState.dict.TryGetValue(tag, out var state) ? state.Clone() : new TagState();
     public bool IsGameItemType(string gameItemType) => machine && gameItemType == "MACHINE";
     public bool MayRemove() => parentInventory != null;
     public int MaxNumRemove() => unitCount;
@@ -388,6 +432,20 @@ public static class DurabilityHelper
 }
 public static class DirectoryMaster { public static GameItem Item(string id) => new() { identifier = id }; }
 
+// 游戏的官方反射接口 ModReflect：替身里按普通实例字段读取，测试工程不经过模组扫描器。
+public static class ModReflect
+{
+    public static object Get(object instance, string member)
+    {
+        for (var type = instance.GetType(); type != null; type = type.BaseType)
+        {
+            var field = type.GetField(member, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (field != null) return field.GetValue(instance)!;
+        }
+        return null!;
+    }
+}
+
 public static class StoreReputation
 {
     public static bool Blocked;
@@ -399,6 +457,12 @@ public class StoreService
     public bool isUsing = true;
     public static StoreService Service = new();
     public static StoreService GetJanitorialService() => Service;
+}
+
+public class ItemMultiSelectHandler
+{
+    public static ItemMultiSelectHandler? current;
+    public bool IsGroupDragging;
 }
 
 public class ItemMouseDragHandler

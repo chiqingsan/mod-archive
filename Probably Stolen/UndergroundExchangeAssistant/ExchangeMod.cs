@@ -4,6 +4,7 @@ using System.Linq;
 using System.IO;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace UndergroundExchangeAssistant;
@@ -39,7 +40,6 @@ public sealed class ExchangeAssistantUI : MonoBehaviour
     private float nextRefresh;
     private CustomUIWindow? confirmation;
     private readonly ExchangeWindow window = new();
-    private readonly Dictionary<string, string> tips = new();
     private int lastSignature;
     // Slow loads can hand us inventories before their items are deserialized;
     // while the window is open, an empty scan is retried for a while instead of
@@ -48,11 +48,24 @@ public sealed class ExchangeAssistantUI : MonoBehaviour
     // SetAsLastSibling alone marks the canvas dirty, so the per-frame layout
     // pass skips it while the entrance already sits on top.
     private int laidOutHoverSibling = -1;
+    // Closing with ESC leaves the entrance button in EventSystem's selected
+    // slot, so a later Space (uGUI Submit) fires its onClick and reopens the
+    // sheet. The selection is cleared on open/close, and this short window
+    // absorbs any remaining key that arrives right after the close.
+    private float suppressOpenUntil;
+    private bool wasOpen;
 
     private bool IsOpen => window.IsOpen;
 
     private void Update()
     {
+        bool openNow = IsOpen;
+        if (wasOpen && !openNow)
+        {
+            suppressOpenUntil = Time.unscaledTime + .2f;
+            ClearKeyboardFocus();
+        }
+        wasOpen = openNow;
         EmporiumEntry? entry = EmporiumEntry.Instance;
         if (entry == null || entry.invElement == null || ExchangeUIManager.Instance == null
             || NegociationUIManager.Instance == null || NegociationUIManager.Instance.tabletPrefab == null
@@ -127,6 +140,10 @@ public sealed class ExchangeAssistantUI : MonoBehaviour
         laidOutHoverSibling = -1;
         entrance = go.GetComponent<Button>(); entrance.targetGraphic = image;
         entrance.transition = Selectable.Transition.None;
+        // uGUI selects a button on pointer down unless navigation is disabled,
+        // and a selected button also answers the keyboard Submit key. The game's
+        // own buttons all go through this helper.
+        TabletUI.NoKeyboardFocus(entrance);
         entrance.onClick.AddListener(Open);
         go.GetComponent<PaperHover>().Init(hoverVisual);
         LayoutEntrance(item);
@@ -214,6 +231,9 @@ public sealed class ExchangeAssistantUI : MonoBehaviour
 
     private void Open()
     {
+        // A key press that arrives right after a close must not bounce the
+        // sheet back open.
+        if (Time.unscaledTime < suppressOpenUntil) return;
         if (!GameMaterials.IsExchangeVisible(PlayerStore.Instance)) return;
         if (IsOpen) return;
         try
@@ -221,7 +241,10 @@ public sealed class ExchangeAssistantUI : MonoBehaviour
             var offers = BuildOffers();
             if (offers.Count == 0) { Notify("交易清单尚未就绪"); return; }
             if (skin == null) { Notify("交易窗口尚未就绪"); return; }
-            window.Open(skin, offers, Tooltip, id => Exchange(id, false), CloseWindow);
+            window.Open(skin, offers, id => Exchange(id), CloseWindow);
+            // Opening through a click leaves the entrance selected; the window's
+            // own buttons never take focus, so dropping it here is enough.
+            ClearKeyboardFocus();
             if (hoverVisual != null) hoverVisual.SetActive(false);
             if (TooltipManager._instance != null)
                 TooltipManager._instance.HideTooltip(entrance!.GetComponent<TabletTooltipTrigger>());
@@ -303,28 +326,28 @@ public sealed class ExchangeAssistantUI : MonoBehaviour
         return hash;
     }
 
-    private string Tooltip(string id)
-    {
-        if (tips.TryGetValue(id, out var cached)) return cached;
-        try
-        {
-            using var plan = new ExchangeTransfer(id);
-            return Describe(plan);
-        }
-        catch (Exception)
-        {
-            return "物品状态异常，暂时无法准备该交易的材料。";
-        }
-    }
-
     private static string Describe(ExchangeTransfer plan)
     {
         string text = plan.Reason.Length == 0
-            ? "准备一份材料，每晚交换一次；奖励由夜间清洁服务发放。检索玩家各库存及内层容器，不取机器内物品。"
+            ? "补齐交易所需材料；奖励由夜间清洁服务发放。检索玩家各库存及内层容器，不取机器内物品。"
             : plan.Reason;
         if (plan.LostBayContents > 0)
             text += "\n注意：交换会销毁走私者暗格内的 " + plan.LostBayContents + " 件物品。";
         return text;
+    }
+
+    private static string ShortStatus(string reason)
+    {
+        if (reason.Contains("尚未就绪")) return "交易未就绪";
+        if (reason.Contains("未解锁")) return "尚未解锁";
+        if (reason.Contains("不可用")) return "当前不可用";
+        if (reason.Contains("清洁服务")) return "需启用清洁服务";
+        if (reason.Contains("放下")) return "请先放下物品";
+        if (reason.Contains("空间不足")) return "垃圾桶无空位";
+        if (reason.Contains("材料不足")) return "库存缺少材料";
+        if (reason.Contains("冲突")) return "材料冲突";
+        if (reason.Contains("刷新")) return "状态已变化";
+        return "暂不可用";
     }
 
     private void Refresh()
@@ -341,35 +364,41 @@ public sealed class ExchangeAssistantUI : MonoBehaviour
 
     private void Refresh(ExchangeTransfer.ExchangeContext context)
     {
-        tips.Clear();
         foreach (var id in window.RowIds)
         {
             try
             {
                 using var plan = new ExchangeTransfer(id, context);
                 bool ready = plan.Reason.Length == 0;
-                string label = ready ? "交换" : plan.Reason == "垃圾桶已备齐" ? "已备齐" : "不可用";
+                bool prepared = plan.Reason == "垃圾桶已备齐";
+                string label = ready ? "补齐材料" : prepared ? "待结算" : ShortStatus(plan.Reason);
+                string status = prepared ? "已备齐" : plan.Required > 0
+                    ? $"已备 {plan.Available}/{plan.Required}  ·  缺 {Math.Max(0, plan.Required - plan.Available)}"
+                    : "—";
                 string tip = Describe(plan);
-                tips[id] = tip;
-                window.SetRowState(id, ready, label, tip);
+                window.SetRowState(id, ready, label, status, tip);
             }
             catch (Exception error)
             {
                 Debug.LogWarning("[UndergroundExchange] 交易行状态计算失败 " + id + ": " + error.Message);
                 string tip = "物品状态异常，暂时无法准备该交易的材料。";
-                tips[id] = tip;
-                window.SetRowState(id, false, "不可用", tip);
+                window.SetRowState(id, false, "不可用", "状态读取失败", tip);
             }
         }
     }
 
-    private void Exchange(string id, bool confirmed)
+    private void Exchange(string id, int confirmedLoss = 0)
     {
         try
         {
             using var plan = new ExchangeTransfer(id);
-            if (plan.Reason.Length != 0) { Notify(plan.Reason); Refresh(); return; }
-            if (plan.LostBayContents > 0 && !confirmed) { ConfirmBay(id, plan.LostBayContents); return; }
+            if (plan.Reason.Length != 0) { CloseConfirmation(); Notify(plan.Reason); Refresh(); return; }
+            if (plan.LostBayContents > 0 && plan.LostBayContents != confirmedLoss)
+            {
+                CloseConfirmation();
+                ConfirmBay(id, plan.LostBayContents);
+                return;
+            }
             plan.Commit();
             CloseConfirmation();
             Notify("已投入一份材料，等待夜间清洁服务结算。");
@@ -408,7 +437,7 @@ public sealed class ExchangeAssistantUI : MonoBehaviour
             TextAlignmentOptions.MidlineLeft, true).text =
             $"走私者暗格内还有 {lostItems} 件物品。\n交换暗格会使这些物品丢失。\n请先取出物品，或确认继续投放。";
         TabletUI.SmallButton(skin, root, 48, 198, 230, 44, "取消", CloseConfirmation);
-        TabletUI.SmallButton(skin, root, 342, 198, 230, 44, "确认继续", () => Exchange(id, true));
+        TabletUI.SmallButton(skin, root, 342, 198, 230, 44, "确认继续", () => Exchange(id, lostItems));
         confirmation.Show();
     }
 
@@ -418,14 +447,24 @@ public sealed class ExchangeAssistantUI : MonoBehaviour
     {
         CloseConfirmation();
         window.Close();
-        tips.Clear();
         lastSignature = 0;
+        if (wasOpen) ClearKeyboardFocus();
     }
 
     private void CloseConfirmation()
     {
         if (confirmation != null && confirmation.IsAlive) confirmation.Close();
         confirmation = null;
+    }
+
+    // Only the entrance is ever selected by a pointer click; every button the
+    // mod builds inside its windows already goes through TabletUI.NoKeyboardFocus.
+    private void ClearKeyboardFocus()
+    {
+        var events = EventSystem.current;
+        if (events == null || entrance == null) return;
+        if (events.currentSelectedGameObject != entrance.gameObject) return;
+        events.SetSelectedGameObject(null);
     }
 
     private void ResetSession()
