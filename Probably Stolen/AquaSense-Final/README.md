@@ -1,10 +1,15 @@
 # AquaSense 正式版适配
 
-针对本机 Probably Stolen 正式版 Mono 程序集构建，使用游戏内置 ModLoader 和配置界面。构建：`dotnet build -c Release`；将 `manifest.xml` 和生成的 `AquaSense.dll` 放进游戏 `Mods/AquaSense` 文件夹，然后在游戏的模组界面启用。
+针对本机 Probably Stolen 正式版 Mono 程序集构建，使用游戏内置 ModLoader 和配置界面。当前源码为 **1.13.3**，清单适配 **1.0.1.5**。在本目录运行 `dotnet build -c Release`；将生成的 `bin/Release/netstandard2.1/AquaSense.dll` 与 `manifest.xml`、`preview.png` 一起放进游戏 `Mods/AquaSense` 文件夹，然后在游戏的模组界面启用。
 
 AquaSense 会在水容器 Tooltip 中显示水质纯度、液体成分、滤芯名称和耐久；倒水或转移液体后更新标签；滤芯耗尽时从玩家库存和嵌套容器中寻找可用滤芯并自动更换；韧棉织物（`kotton_fabric`）耗尽时，也会自动换上一块有耐久的韧棉织物（默认开启，可单独关闭）。液体成分默认以对齐的彩色进度条视图显示（名称+数量 / 进度条 / 百分比），可在设置中关闭并切回纯文本列表；可设置过滤器最低耐久度，低于该值的过滤器不参与自动更换。水质扫描、标签更新、耐久显示、自动换芯、织物自动换新、耐久度门槛和成分进度条都可以单独开关。
 
 试玩版的 MelonLoader 设置不会自动迁移；请在游戏模组设置中重新设置。自动换芯会修改库存，首次验证前请备份存档。
+
+## v1.13.3
+
+- 新增「自动换芯时跳过展示柜」，默认开启；不从展示柜及其嵌套容器取用备用滤芯，也不自动更换展示柜内水壶的滤芯。关闭即恢复原有筛选范围和优先级。
+- 清单适配游戏 1.0.1.5，权限列表保持为空。离线回归：`dotnet run --project ../AquaSense-Final.Tests/AquaSense-Final.Tests.csproj -c Release`。
 
 ## v1.13.1
 

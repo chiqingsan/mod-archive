@@ -1,5 +1,7 @@
 # Probably Stolen Demo Mod 开发资料库
 
+> 历史参考：这组文档记录试玩版／IL2CPP 方案。正式版项目、版本和构建入口见[正式版目录索引](../README.md)。
+
 这套文档用于后续制作 MelonLoader / IL2CPP Mod。内容基于本机 **Probably Stolen Demo** 当前安装版本的 `Assembly-CSharp.dll`、MelonLoader 程序集和已经运行过的 Mod 整理而成。
 
 > 重要：这些不是官方 API。游戏更新后，类型、字段、方法签名和行为都可能变化。先用程序集检查方法确认签名，再在游戏内验证行为。

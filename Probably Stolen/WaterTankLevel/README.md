@@ -5,10 +5,9 @@
 
 ## 当前版本
 
-1.1.6，适配游戏 0.46D，仅需 reflection-external 权限。尚未部署或上传。
+当前源码和清单版本为 1.1.7，清单声明支持 0.46D，未声明额外权限。此处不把清单声明等同于新游戏版本实测。
 本版源码已对齐实际部署的 1.1.5 自制贴图实现；使用原有做旧灰绿素材，未调整美术。
-此前根目录保留的 1.1.3 原版图集方案已在本轮修改前备份至
-`D:/code/mod/tmp/WaterTankLevel-source-before-1.1.6-20261105-042330/`。
+以下修复记录仍保留 1.1.6 时的背景；旧备份目录不属于当前构建输入。
 
 ## 修复
 
@@ -22,7 +21,7 @@
 
 - 构建：`dotnet build -c Release WaterTankLevel.csproj`。
 - 逻辑回归：`dotnet run -c Release --project ../WaterTankLevel.Tests/WaterTankLevel.Tests.csproj`。
-- 完整待部署包：`release/1.1.6/`，包含 DLL、manifest.xml、preview.png 及 Textures/Items 下 16 张 64×64 PNG。
+- `release/1.1.6/` 是历史素材记录，不把它当作 1.1.7 安装包；安装当前版本需要新构建的 DLL、当前 manifest.xml、preview.png，以及对应的 16 张 `Textures/Items/` PNG。
 - 素材沿用 `design-candidates/worn-sage-v1.1.5/ModContent-1.1.5/Textures/`；部署必须同步完整包。
 - 补丁安装/卸载由游戏 ModLoader 负责，模组不重复 PatchAll。
 
