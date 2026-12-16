@@ -4,6 +4,15 @@ using UnityEngine;
 
 namespace SmartInventoryArrange;
 
+[HarmonyPatch(typeof(ItemContextHandler), "UpdateSortSelectButtonColor")]
+internal static class ContextSortHoverPatch
+{
+	private static void Postfix(ItemContextHandler __instance, RichTextElement? __0)
+	{
+		NativeSmartMenu.UpdateHover(__instance, __0);
+	}
+}
+
 [HarmonyPatch(typeof(ItemContextHandler), "OnEventInit")]
 internal static class ContextInitPatch
 {

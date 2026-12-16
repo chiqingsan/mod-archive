@@ -13,6 +13,9 @@ internal static class NativeSmartMenu
 	internal static GridPixelElement? Grid;
 
 	private static PixelWindow? _window;
+	private static RichTextElement? _hovered;
+	private static string _smartLabel = string.Empty;
+	private static string _preserveLabel = string.Empty;
 
 	internal static void Open(ItemContextHandler owner)
 	{
@@ -96,6 +99,8 @@ internal static class NativeSmartMenu
 			sortWindow.Validate();
 			Button = val3;
 			PreserveButton = val4;
+			_smartLabel = text2;
+			_preserveLabel = text3;
 			Grid = val5;
 			_window = sortWindow;
 		}
@@ -140,6 +145,7 @@ internal static class NativeSmartMenu
 			//IL_006e: Unknown result type (might be due to invalid IL or missing references)
 			//IL_0075: Expected O, but got Unknown
 			RichTextElement val7 = new RichTextElement(false, width, rowHeight, true);
+			val7.handler.tag = "ContextMenuNode";
 			val7.SetPadding(ContextAccess.LeftPadding(source), ContextAccess.RightPadding(source), ContextAccess.TopPadding(source), ContextAccess.BottomPadding(source));
 			val7.SetText(text, Math.Max(source.maxCharWidth, text.Length), ContextAccess.TextColor(owner2));
 			val7.Validate();
@@ -156,8 +162,32 @@ internal static class NativeSmartMenu
 		return false;
 	}
 
+	internal static void UpdateHover(ItemContextHandler owner, RichTextElement? selected)
+	{
+		if (!IsCurrent(owner))
+			return;
+
+		var hovered = selected != null && (ReferenceEquals(selected, Button) || ReferenceEquals(selected, PreserveButton))
+			? selected : null;
+		if (ReferenceEquals(hovered, _hovered))
+			return;
+
+		if (_hovered != null)
+			SetColor(_hovered, ContextAccess.TextColor(owner));
+		if (hovered != null)
+			SetColor(hovered, ContextAccess.TextSelectColor(owner));
+		_hovered = hovered;
+	}
+
+	private static void SetColor(RichTextElement row, RenderHandler.ColorPalette color)
+	{
+		var label = ReferenceEquals(row, Button) ? _smartLabel : _preserveLabel;
+		row.SetText(label, row.maxCharWidth, color);
+	}
+
 	internal static void Close()
 	{
+		_hovered = null;
 		Button = null;
 		PreserveButton = null;
 		Grid = null;

@@ -14,6 +14,7 @@ internal static class ContextAccess
     internal static RichTextElement SortSmallEnd(ItemContextHandler owner) => Field<RichTextElement>(owner, "buttonSortSmallEnd");
     internal static RichTextElement SortUndo(ItemContextHandler owner) => Field<RichTextElement>(owner, "buttonSortUndo");
     internal static RenderHandler.ColorPalette TextColor(ItemContextHandler owner) => Field<RenderHandler.ColorPalette>(owner, "textColor");
+    internal static RenderHandler.ColorPalette TextSelectColor(ItemContextHandler owner) => Field<RenderHandler.ColorPalette>(owner, "textSelectColor");
     internal static int GridXSpacing(GridPixelElement grid) => ModReflect.Get<int>(grid, "_xSpacing");
     internal static int GridYSpacing(GridPixelElement grid) => ModReflect.Get<int>(grid, "_ySpacing");
     internal static int LeftPadding(RichTextElement element) => ModReflect.Get<int>(element, "leftPadding");

@@ -1,6 +1,6 @@
 # 更好的库存排序
 
-更好的库存排序工具（v1.3.4，适用游戏版本 0.46D）。DLL 文件名保持为英文 `SmartInventoryArrange.dll`。
+更好的库存排序工具（v1.3.6，清单适配游戏版本 1.0.1.5）。DLL 文件名保持为英文 `SmartInventoryArrange.dll`。
 
 - 优先排列大件、容器、机器和储藏类物品。
 - 相同物品尽量连续摆放。
@@ -19,7 +19,7 @@
 
 ## 权限说明
 
-该版本只需要反射权限，用于访问正式版排序窗口的内部字段；排序过程不读写任何文件。排序阶段计时会以 `Smart arrange perf:` 开头的日志行输出到 Unity 的 `Player.log`，方便排查问题。
+当前清单未声明额外权限（`<Capabilities />`）；访问游戏内部成员使用游戏提供的 `ModReflect`。排序过程不读写任何文件。排序阶段计时会以 `Smart arrange perf:` 开头的日志行输出到 Unity 的 `Player.log`，方便排查问题。
 
 ## 性能说明
 
