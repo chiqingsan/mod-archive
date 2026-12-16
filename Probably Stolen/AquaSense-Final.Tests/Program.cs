@@ -144,6 +144,36 @@ internal static class Program
             Frames(); old.Durability = 0; Hooks.AfterFilter(old); Frames();
             Check(jug.FilterSlot.childItem == full, "did not choose highest fitting durability");
         });
+        Test("showcase protection defaults on and leaves direct and nested spares in place", () => {
+            Check(Core.SkipShowcaseFilters!.Value, "showcase protection must default on");
+            var (jug, old) = Jug(10);
+            var showroom = EmporiumEntry.Instance.showcaseElement;
+            var displayed = Item("water_filter_adv", showroom, 100);
+            var (box, inner) = Box();
+            showroom.Put(box);
+            var nested = Item("water_filter_adv", inner, 95);
+            var spare = Item("water_filter", EmporiumEntry.Instance.backInvWindow, 50);
+            Frames(); old.Durability = 0; Hooks.AfterFilter(old); Frames();
+            Check(jug.FilterSlot!.childItem == spare && displayed.Parent == showroom && nested.Parent == inner,
+                "showcase filter was taken instead of normal stock");
+        });
+        Test("turning showcase protection off reuses existing candidate ranking", () => {
+            var (jug, old) = Jug(10);
+            var spare = Item("water_filter_adv", EmporiumEntry.Instance.showcaseElement, 100);
+            Frames(); old.Durability = 0; Hooks.AfterFilter(old); Frames();
+            Check(jug.FilterSlot!.childItem == old && GraphUtils.Swaps == 0, "protected filter was used");
+            Core.SkipShowcaseFilters!.Value = false;
+            Time.unscaledTime = 6; Frames(180);
+            Check(jug.FilterSlot!.childItem == spare && GraphUtils.Swaps == 1, "disabled protection did not restore old behavior");
+        });
+        Test("a filter installed in a displayed pitcher is protected", () => {
+            var (jug, old) = Jug(10);
+            EmporiumEntry.Instance.showcaseElement.Put(jug);
+            var spare = Item("water_filter", EmporiumEntry.Instance.backInvWindow);
+            Frames(); old.Durability = 0; Hooks.AfterFilter(old); Frames();
+            Check(jug.FilterSlot!.childItem == old && spare.Parent == EmporiumEntry.Instance.backInvWindow &&
+                GraphUtils.Swaps == 0, "displayed pitcher was not protected");
+        });
         Test("filter type priority precedes durability", () => {
             var (jug, old) = Jug(10); var (_, inner) = Box();
             var normal = Item("water_filter", inner, 100);

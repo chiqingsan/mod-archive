@@ -228,6 +228,7 @@ namespace Il2Cpp
     {
         public static EmporiumEntry Instance=new(); public GameSlotInventory swapBufferElement=new();
         public GameGridInventory invWindow=new(), frontInvWindow=new(), backInvWindow=new(), backInvinvElementCounter=new(), showcaseWindow=new(), trashInvWindow=new(), docInvWindow=new(), hiddenWindow=new(), afterhourWindow=new(), vendingFountainWindow=new(), vendingMachineWindow=new();
+        public GameGridInventory showcaseElement => showcaseWindow;
     }
     public sealed class ItemMouseDragHandler { public static ItemMouseDragHandler? current;public bool IsDraggingItem;public GameItem? Held;public GameItem? GetCurrentItem()=>Held; }
     public static class GraphUtils

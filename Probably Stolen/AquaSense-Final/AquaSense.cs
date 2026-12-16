@@ -22,6 +22,8 @@ public sealed class Core : IMod
             ShowCompositionBars = category.Define("ShowCompositionBars", true, "AquaSense", () => SettingsText("用彩色进度条显示成分占比", "Show composition bars"));
             HideZeroComponents = category.Define("HideZeroComponents", true, "AquaSense", () => SettingsText("隐藏四舍五入后为 0.00% 的成分", "Hide components rounded to 0.00%"));
             AutoReplaceFilters = category.Define("AutoReplaceFilters", true, "AquaSense", () => SettingsText("滤芯耗尽后自动更换", "Auto-replace depleted filters"));
+            SkipShowcaseFilters = category.Define("SkipShowcaseFilters", true, "AquaSense",
+                () => SettingsText("自动换芯时跳过展示柜", "Skip showcase filters during auto-replacement"));
             AutoReplaceCloth = category.Define("AutoReplaceCloth", true, "AquaSense", () => SettingsText("韧棉织物耗尽后自动更换", "Auto-replace depleted Kotton Fabric"));
             ShowFilterDurability = category.Define("ShowFilterDurability", true, "AquaSense", () => SettingsText("悬浮面板显示滤芯耐久", "Show filter durability in tooltips"));
             AutoUpdateWaterLabels = category.Define("AutoUpdateWaterLabels", true, "AquaSense", () => SettingsText("倒水后自动更新水质标签", "Update water quality labels after pouring"));
@@ -148,6 +150,7 @@ public sealed class Core : IMod
     internal static ConfigEntry<bool>? HideZeroComponents { get; private set; }
 
     internal static ConfigEntry<bool>? AutoReplaceFilters { get; private set; }
+    internal static ConfigEntry<bool>? SkipShowcaseFilters { get; private set; }
 
     internal static ConfigEntry<bool>? AutoReplaceCloth { get; private set; }
 
@@ -1459,7 +1462,8 @@ internal static class Hooks
                             j++;
                             continue;
                         }
-                        if (durability > bestDurability && AreItemsStillOwned(container, cached.Item) &&
+                        if (durability > bestDurability && CanUseShowcaseFilter(container, cached.Item) &&
+                            AreItemsStillOwned(container, cached.Item) &&
                             CanSwapFilterPlacement(filter, cached.Item))
                         {
                             bestIndex = j;
@@ -1697,7 +1701,8 @@ internal static class Hooks
     {
         toastMessage = string.Empty;
         attempted = false;
-        if (!CanSwapFilterPlacement(depletedFilter, replacement) ||
+        if (!CanUseShowcaseFilter(container, replacement) ||
+            !CanSwapFilterPlacement(depletedFilter, replacement) ||
             !AreItemsStillOwned(container, replacement))
             return false;
 
@@ -1750,6 +1755,19 @@ internal static class Hooks
                 $"{SafeIdentifier(replacement)}; recovery will retry before further swaps.");
         }
         return false;
+    }
+
+    private static bool CanUseShowcaseFilter(GameItem container, GameItem replacement)
+    {
+        if (Core.SkipShowcaseFilters is { Value: false })
+            return true;
+
+        var showcase = EmporiumEntry.Instance?.showcaseElement;
+        if (showcase == null)
+            return true;
+
+        var roots = new HashSet<GraphNodeStorage> { showcase };
+        return !IsUnderOwnedRoot(container, roots) && !IsUnderOwnedRoot(replacement, roots);
     }
 
     private static bool AreItemsStillOwned(GameItem container, GameItem replacement)
