@@ -410,9 +410,10 @@ internal static class Hooks
     private static PlayerStore? _storePointer;
     private static IEnumerator<object?>? _maintenance;
     private static Func<bool>? _retryFilterRecovery;
-    // Item Drawer (item_drawer) offers these through ModHelper; both stay null without it.
+    // Item Drawer (item_drawer) offers these through ModHelper; all stay null without it.
     private static Func<GameItem, GameItem>? _drawerStored;
     private static Func<GameItem, int, (GameItem item, bool stays)>? _drawerWithdraw;
+    private static Func<GameItem, GameItem, bool>? _drawerDeposit;
     private static int _lastTooltipFrame = -1;
     private static RichTextBuilder? _lastTooltipBuilder;
     private static GameItem? _lastTooltipItem;
@@ -1356,6 +1357,9 @@ internal static class Hooks
         _maintenance?.Dispose();
         _maintenance = null;
         _retryFilterRecovery = null;
+        _drawerStored = null;
+        _drawerWithdraw = null;
+        _drawerDeposit = null;
         _storePointer = null;
         _scannerCache = false;
         _scannerItem = null;
@@ -1417,6 +1421,7 @@ internal static class Hooks
     {
         _drawerStored = ModHelper.Lookup<Func<GameItem, GameItem>>("item_drawer", "stored");
         _drawerWithdraw = ModHelper.Lookup<Func<GameItem, int, (GameItem item, bool stays)>>("item_drawer", "withdraw");
+        _drawerDeposit = ModHelper.Lookup<Func<GameItem, GameItem, bool>>("item_drawer", "deposit");
         var count = PendingFilters.Count;
         for (var n = 0; n < count; n++)
         {
@@ -1479,7 +1484,7 @@ internal static class Hooks
                     if (bestIndex < 0) break;
                     (bucket[i], bucket[bestIndex]) = (bucket[bestIndex], bucket[i]);
                     var candidate = bucket[i];
-                    var drawer = DrawerHolding(candidate.Item);
+                    var drawer = ItemDrawerParent(candidate.Item);
                     var drawerStays = false;
                     string toast;
                     if (drawer == null
@@ -1609,7 +1614,9 @@ internal static class Hooks
                 return false;
 
             // A drawer keeps its place: the old filter goes next to it instead of into it.
-            var drawer = DrawerHolding(replacement);
+            var drawer = ItemDrawerParent(replacement);
+            if (drawer != null && !CanReadDrawerStack(drawer, replacement))
+                return false;
             if (!TryGetParentInventory(depletedFilter, out var target) ||
                 !TryGetParentInventory(drawer ?? replacement, out var source) ||
                 target == null || source == null || target == source)
@@ -1619,7 +1626,7 @@ internal static class Hooks
                 return false;
 
             return (drawer != null
-                       ? GraphUtils.CanAccept(source, depletedFilter)
+                       ? TryFindDrawerNeighbor(source, depletedFilter, out _)
                        : CanPlaceAtRecordedPosition(depletedFilter, replacement, source)) &&
                    CanPlaceAtRecordedPosition(replacement, depletedFilter, target);
         }
@@ -1712,19 +1719,34 @@ internal static class Hooks
         }
     }
 
-    // The drawer whose stack this item is, or null. The stack is one item whose unitCount is
-    // the amount stored, so it must never be moved itself.
-    private static GameItem? DrawerHolding(GameItem item)
+    // Recognize the host even when an older or stopped Item Drawer exposes no API.
+    // Such a stack must never fall through to the ordinary in-place swap.
+    private static GameItem? ItemDrawerParent(GameItem item)
     {
-        if (_drawerStored == null || _drawerWithdraw == null ||
-            !TryGetParentInventory(item, out var inventory))
-            return null;
+        if (!TryGetParentInventory(item, out var inventory)) return null;
         var parent = inventory?.GetParentItem();
-        return parent != null && _drawerStored(parent) == item ? parent : null;
+        return parent != null && parent.identifier == "item_drawer" ? parent : null;
     }
 
-    // The checks only read the stack. The old filter moves out first and the drawer is asked
-    // last, so whatever does not fit leaves the drawer untouched.
+    private static bool CanReadDrawerStack(GameItem drawer, GameItem item)
+    {
+        return _drawerStored != null && _drawerWithdraw != null && _drawerDeposit != null &&
+               _drawerStored(drawer) == item && item.unitCount > 0;
+    }
+
+    // Require a free position in the immediate inventory, not a nested inventory
+    // or a merge target; the exhausted filter must remain individually recoverable.
+    private static bool TryFindDrawerNeighbor(GameInventory home, GameItem item, out GridShape? shape)
+    {
+        shape = null;
+        var marker = home.TryFindOneValidInventorySlot(item);
+        if (marker == null || marker.inventory != home || marker.targetItem != null ||
+            marker.numTransfer < item.unitCount || marker.itemGridShape == null)
+            return false;
+        shape = marker.itemGridShape.Clone();
+        return home.CheckInventorySlotStillValid(item, shape, item.modifiedState);
+    }
+
     private static bool ReplaceFromDrawer(
         GameItem container, GameItem depletedFilter, GameItem stored, GameItem drawer,
         out string toastMessage, out bool attempted, out bool drawerStays)
@@ -1734,34 +1756,129 @@ internal static class Hooks
         drawerStays = true;
         if (!CanUseShowcaseFilter(container, stored) ||
             !CanSwapFilterPlacement(depletedFilter, stored) ||
-            !AreItemsStillOwned(container, stored))
+            !AreItemsStillOwned(container, stored) || !CanReadDrawerStack(drawer, stored))
             return false;
 
         GameItem? installed;
         var upToDate = IsClothFilterItem(depletedFilter)
             ? TryGetDepletedCloth(container, out installed)
             : TryGetDepletedFilter(container, out installed);
-        if (!upToDate || installed! != depletedFilter ||
+        if (!upToDate || installed != depletedFilter || depletedFilter.unitCount != 1 ||
             !TryGetParentInventory(depletedFilter, out var slot) ||
             !TryGetParentInventory(drawer, out var home) ||
-            slot == null || home == null)
+            slot == null || home == null || !TryFindDrawerNeighbor(home, depletedFilter, out var homeShape))
             return false;
 
+        var oldShape = depletedFilter.modifiedShape.Clone();
         var depletedName = GetDisplayName(depletedFilter);
         var replacementName = GetDisplayName(stored);
+        GameItem? one = null;
+        GridShape? newShape = null;
         attempted = true;
-        if (GraphUtils.TryAcceptAll(home, depletedFilter) > 0)
-            return false;
-
-        (var one, drawerStays) = _drawerWithdraw!(drawer, 1);
-        if (one == null || GraphUtils.TryAcceptAll(slot, one) > 0)
+        try
         {
-            if (one != null) GraphUtils.EmporiumTryAdd(one);
-            GraphUtils.TryAcceptAll(slot, depletedFilter);
+            if (RestoreAtShape(depletedFilter, home, homeShape!))
+            {
+                (one, drawerStays) = _drawerWithdraw!(drawer, 1);
+                if (one != null && one.unitCount == 1 &&
+                    TryGetParentInventory(one, out var parent) && parent == null)
+                {
+                    newShape = new GridShapeBuilder(one.modifiedShape).SetTransform(oldShape).Build();
+                    RestoreAtShape(one, slot, newShape);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Core.Log?.Warning($"Drawer filter replacement failed: {ex.Message}");
+        }
+        Validate(home);
+        Validate(slot);
+        Validate(container);
+        if (one != null && one.unitCount == 1 && newShape != null &&
+            IsAtPlacement(depletedFilter, home, homeShape!) && IsAtPlacement(one, slot, newShape) &&
+            IsInstalledFilter(container, one))
+        {
+            BuildFilterToast(depletedName, replacementName, out toastMessage);
+            return true;
+        }
+
+        // deposit may merge the withdrawn item into the stack and destroy the
+        // separate reference. Remember success across retries; never reuse it.
+        var returned = one == null;
+        bool Recover() => RecoverDrawerSwap(container, depletedFilter, one, drawer,
+            slot, home, oldShape, ref returned);
+        if (!Recover())
+        {
+            _retryFilterRecovery = Recover;
+            Core.Log?.Warning("Drawer filter recovery incomplete; retaining items and retrying before further swaps.");
+        }
+        return false;
+    }
+
+    private static bool RecoverDrawerSwap(GameItem container, GameItem depletedFilter, GameItem? one,
+        GameItem drawer, GameInventory slot, GameInventory home, GridShape oldShape, ref bool returned)
+    {
+        try
+        {
+            var roots = new HashSet<GraphNodeStorage>(InventoryRoots());
+            if (!GeneralHelper.IsItemOwned(container) || !IsUnderOwnedRoot(container, roots)) return false;
+            var homeOwned = IsUnderOwnedRoot(home, roots);
+            if (!returned && one != null)
+            {
+                if (!TryGetParentInventory(one, out var parent)) return false;
+                if (IsRecoveryParent(parent, slot, home))
+                {
+                    // Resolve fresh: never call a stopped mod's cached delegate.
+                    try
+                    {
+                        var deposit = ModHelper.Lookup<Func<GameItem, GameItem, bool>>("item_drawer", "deposit");
+                        if (deposit != null && GeneralHelper.IsItemOwned(drawer) && IsUnderOwnedRoot(drawer, roots))
+                            returned = deposit(drawer, one);
+                    }
+                    catch (Exception ex)
+                    {
+                        Core.Log?.Warning($"Drawer deposit failed: {ex.Message}");
+                    }
+                }
+                else if (parent != null && GeneralHelper.IsItemOwned(one) &&
+                         IsUnderOwnedRoot(one, roots))
+                    returned = true; // Another inventory has adopted it; do not take it away.
+            }
+
+            // If the new item is in the slot and could not be returned, first
+            // try a direct, non-destructive free position in the drawer's home.
+            if (homeOwned && !returned && one != null && IsInInventory(one, slot) &&
+                TryFindDrawerNeighbor(home, one, out var spareShape))
+                returned = RestoreAtShape(one, home, spareShape!);
+
+            if (!TryGetParentInventory(depletedFilter, out var oldParent) ||
+                !IsRecoveryParent(oldParent, slot, home)) return false;
+            var oldRestored = RestoreAtShape(depletedFilter, slot, oldShape) &&
+                              IsInstalledFilter(container, depletedFilter);
+
+            // With the old filter back, its former free position may now be
+            // available. Never use EmporiumTryAdd (it may destroy an unplaced item).
+            if (homeOwned && !returned && one != null && TryGetParentInventory(one, out var newParent) &&
+                IsRecoveryParent(newParent, slot, home))
+            {
+                if (IsInInventory(one, home)) returned = true;
+                else if (TryFindDrawerNeighbor(home, one, out var freeShape))
+                    returned = RestoreAtShape(one, home, freeShape!);
+            }
+            return returned && oldRestored;
+        }
+        catch (Exception ex)
+        {
+            Core.Log?.Warning($"Drawer filter recovery failed: {ex.Message}");
             return false;
         }
-        BuildFilterToast(depletedName, replacementName, out toastMessage);
-        return true;
+        finally
+        {
+            Validate(home);
+            Validate(slot);
+            Validate(container);
+        }
     }
 
     private static bool ReplaceFilter(
@@ -1846,7 +1963,7 @@ internal static class Hooks
         return IsUnderOwnedRoot(container, roots) && IsUnderOwnedRoot(replacement, roots);
     }
 
-    private static bool IsUnderOwnedRoot(GameItem item, HashSet<GraphNodeStorage> roots)
+    private static bool IsUnderOwnedRoot(GraphNodeStorage item, HashSet<GraphNodeStorage> roots)
     {
         var pending = new Queue<GraphNodeStorage>();
         var visited = new HashSet<GraphNodeStorage>();

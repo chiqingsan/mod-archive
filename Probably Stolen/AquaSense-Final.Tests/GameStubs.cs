@@ -183,6 +183,7 @@ namespace Il2Cpp
     {
         public GameItem? ParentItem; public bool InsertLocked,RemoveLocked,Reject;
         public int NativeShapeChecks; public Func<GameItem,bool>? Accepts;
+        public Func<GameItem,SlotMarker?>? FindSlotOverride;
         public List<GraphNodeStorage> children => childItems.Cast<GraphNodeStorage>().ToList(); public List<GraphNodeStorage> parents => ParentItem == null ? new() : new(){ParentItem}; public GraphNodeStorage? child=>null;
         public NativeList childItems=new(); public int Width=100,Height=100;
         public HashSet<(int X,int Y)>? AllowedCells;
@@ -203,6 +204,16 @@ namespace Il2Cpp
             if(this is GameSlotInventory slot)return MayHaveValidInventorySlot(item) && (slot.childItem==null||slot.childItem==item);
             return CheckShapePlacement(item,shape,new NativeList{item});
         }
+        public SlotMarker? TryFindOneValidInventorySlot(GameItem item)
+        {
+            if(FindSlotOverride!=null)return FindSlotOverride(item);
+            if(!MayHaveValidInventorySlot(item))return null;
+            for(int y=0;y<Height;y++)for(int x=0;x<Width;x++){
+                var shape=item.modifiedShape.Clone();shape.minX=x;shape.minY=y;
+                if(CheckInventorySlotStillValid(item,shape,item.modifiedState))return new SlotMarker{item=item,inventory=this,itemGridShape=shape,numTransfer=item.unitCount};
+            }
+            return null;
+        }
         public void Put(GameItem item)
         {
             item.Parent?.childItems.Remove(item);
@@ -215,7 +226,7 @@ namespace Il2Cpp
     public sealed class GameSlotInventory : GameInventory { public GameItem? childItem; }
     public sealed class GameGridInventory : GameInventory { private readonly NativeList items; public GameGridInventory(){items=childItems;} }
     public sealed class GameGridScrollableInventory : GameInventory { private readonly NativeList items; public GameGridScrollableInventory(){items=childItems;} }
-    public sealed class SlotMarker { public GameItem item=null!;public GameInventory inventory=null!;public GridShape itemGridShape=null!;public int numTransfer; }
+    public sealed class SlotMarker { public GameItem item=null!;public GameInventory inventory=null!;public GridShape itemGridShape=null!;public int numTransfer; public GameItem? targetItem; }
     public sealed class PlayerStore : Il2CppObjectBase
     {
         public static PlayerStore? Instance=new(); public NativeList Roots=new(),Repo=new(); public int RootCalls;

@@ -111,20 +111,28 @@ internal static class Program
         var inner = new GameGridInventory { ParentItem = box }; box.child = inner; box.children.Add(inner); return (box, inner);
     }
     // Stand-in for Item Drawer: one real item inside whose unitCount is the amount stored.
-    static int withdrawn;
-    static (GameItem drawer, GameItem stack, GameGridInventory home) Drawer(int units, int durability = 100)
+    static int withdrawn, deposited;
+    static GameItem? lastWithdrawn;
+    static (GameItem drawer, GameItem stack, GameGridInventory home) Drawer(int units, int durability = 100, string identifier = "water_filter")
     {
-        withdrawn = 0;
+        withdrawn = deposited = 0; lastWithdrawn = null;
         var (_, home) = Box();
         var drawer = Item("item_drawer", home);
         var inner = new GameGridInventory { ParentItem = drawer }; drawer.child = inner; drawer.children.Add(inner);
-        var stack = Item("water_filter", inner, durability); stack.unitCount = units;
+        var stack = identifier == "kotton_fabric" ? ClothItem(inner, durability) : Item(identifier, inner, durability); stack.unitCount = units;
         ModHelper.Services["item_drawer:stored"] = new Func<GameItem, GameItem>(x => x == drawer && stack.Parent == inner ? stack : null!);
         ModHelper.Services["item_drawer:withdraw"] = new Func<GameItem, int, (GameItem item, bool stays)>((_, _) => {
             withdrawn++;
-            if (stack.unitCount == 1) { GraphUtils.Detach(stack); return (stack, false); }
-            var one = Item("water_filter", inner, durability); GraphUtils.Detach(one);
-            stack.unitCount--; return (one, stack.unitCount > 1);
+            if (stack.unitCount == 1) { GraphUtils.Detach(stack); lastWithdrawn = stack; return (stack, false); }
+            var one = identifier == "kotton_fabric" ? ClothItem(inner, durability) : Item(identifier, inner, durability); GraphUtils.Detach(one);
+            lastWithdrawn = one; stack.unitCount--; return (one, stack.unitCount > 1);
+        });
+        ModHelper.Services["item_drawer:deposit"] = new Func<GameItem,GameItem,bool>((d, one) => {
+            if(d!=drawer)return false;
+            deposited++;
+            if(one==stack){inner.Put(stack);return true;}
+            if(stack.Parent!=inner)return false;
+            GraphUtils.Detach(one); stack.unitCount+=one.unitCount; one.unitCount=0; return true;
         });
         return (drawer, stack, home);
     }
@@ -214,6 +222,86 @@ internal static class Program
             ModHelper.Services["item_drawer:withdraw"] = new Func<GameItem, int, (GameItem item, bool stays)>((_, _) => (null!, true));
             Frames(); old.Durability = 0; Hooks.AfterFilter(old); Frames();
             Check(jug.FilterSlot!.childItem == old && stack.unitCount == 5 && home.childItems.Count == 1, "pitcher was left without its filter");
+        });
+        Test("drawer without full public API is skipped and a loose spare still works", () => {
+            var (jug, old) = Jug(10); var (_, stack, _) = Drawer(5);
+            ModHelper.Services.Remove("item_drawer:deposit");
+            var loose = Item("water_filter", EmporiumEntry.Instance.backInvWindow, 50);
+            Frames(); old.Durability = 0; Hooks.AfterFilter(old); Frames();
+            Check(jug.FilterSlot!.childItem == loose && stack.unitCount==5 && withdrawn==0 && GraphUtils.Swaps==1, "missing API exposed a stack to ordinary swap");
+        });
+        Test("drawer neighbor search refuses to merge the exhausted filter", () => {
+            var (jug, old) = Jug(10); var (_, stack, home) = Drawer(5);
+            var spent = Item("water_filter",home,0); spent.modifiedShape.minX=2;
+            home.FindSlotOverride = item => new SlotMarker{item=item,inventory=home,itemGridShape=spent.modifiedShape,numTransfer=1,targetItem=spent};
+            Frames(); old.Durability=0; Hooks.AfterFilter(old); Frames();
+            Check(jug.FilterSlot!.childItem==old && stack.unitCount==5 && withdrawn==0, "merge target was accepted");
+        });
+        Test("install rejection returns withdrawn filter to drawer and restores old", () => {
+            var (jug, old) = Jug(10); var (_, stack, home) = Drawer(5);
+            var slot=jug.FilterSlot!;
+            slot.Accepts = item => item==old || item==stack; // preflight stack passes, split item fails
+            Frames(); old.Durability=0; Hooks.AfterFilter(old); Frames();
+            Check(slot.childItem==old && stack.unitCount==5 && deposited==1 && home.childItems.Count==1, "failed installation did not restore both items");
+        });
+        Test("withdraw exception restores old filter", () => {
+            var (jug, old)=Jug(10); var (_, stack, home)=Drawer(5);
+            ModHelper.Services["item_drawer:withdraw"] = new Func<GameItem,int,(GameItem,bool)>((_,_)=>throw new InvalidOperationException("fault"));
+            Frames(); old.Durability=0; Hooks.AfterFilter(old); Frames();
+            Check(jug.FilterSlot!.childItem==old && stack.unitCount==5 && home.childItems.Count==1,"exception left original slot empty");
+        });
+        Test("deposit refusal preserves split spare in adjacent free slot", () => {
+            var (jug, old)=Jug(10); var (_, stack, home)=Drawer(5); var slot=jug.FilterSlot!;
+            slot.Accepts=item=>item==old || item==stack;
+            ModHelper.Services["item_drawer:deposit"]=new Func<GameItem,GameItem,bool>((_,_)=>false);
+            Frames(); old.Durability=0; Hooks.AfterFilter(old); Frames();
+            Check(slot.childItem==old && stack.unitCount==4 && lastWithdrawn!=null && lastWithdrawn.Parent==home && lastWithdrawn.unitCount==1,"refused deposit lost a spare");
+        });
+        Test("deposit exception still recovers old and preserves spare", () => {
+            var (jug, old)=Jug(10); var (_,stack,home)=Drawer(5); var slot=jug.FilterSlot!;
+            slot.Accepts=item=>item==old || item==stack;
+            ModHelper.Services["item_drawer:deposit"]=new Func<GameItem,GameItem,bool>((_,_)=>throw new InvalidOperationException("fault"));
+            Frames(); old.Durability=0; Hooks.AfterFilter(old); Frames();
+            Check(slot.childItem==old && stack.unitCount==4 && lastWithdrawn is {unitCount:1} && lastWithdrawn.Parent==home,"deposit exception lost spare or old filter");
+        });
+        Test("failed old restoration is kept for retry and never redeposits", () => {
+            var (jug, old)=Jug(10); var (_, stack, home)=Drawer(5); var slot=jug.FilterSlot!;
+            slot.Accepts=item=>item==stack;
+            Frames(); old.Durability=0; Hooks.AfterFilter(old); Frames();
+            Check(slot.childItem==null && old.Parent==home && deposited==1 && stack.unitCount==5,"setup did not reach delayed old recovery");
+            Check(typeof(Hooks).GetField("_retryFilterRecovery",BindingFlags.Static|BindingFlags.NonPublic)!.GetValue(null)!=null,"retry not retained");
+            slot.Accepts=item=>item==old; Time.unscaledTime=6; Frames();
+            Check(slot.childItem==old && stack.unitCount==5 && deposited==1,"retry did not restore old or repeated deposit");
+        });
+        Test("all rollback placements blocked keeps new item for retry", () => {
+            var (jug, old)=Jug(10); var (_,stack,home)=Drawer(5);var slot=jug.FilterSlot!;
+            var withdraw=(Func<GameItem,int,(GameItem,bool)>)ModHelper.Services["item_drawer:withdraw"];
+            ModHelper.Services["item_drawer:withdraw"]=new Func<GameItem,int,(GameItem,bool)>((d,n)=>{
+                var result=withdraw(d,n); home.InsertLocked=true;slot.Accepts=item=>item==stack;return result;
+            });
+            var deposit=ModHelper.Services["item_drawer:deposit"];
+            ModHelper.Services["item_drawer:deposit"]=new Func<GameItem,GameItem,bool>((_,_)=>false);
+            Frames();old.Durability=0;Hooks.AfterFilter(old);Frames();
+            Check(stack.unitCount==4 && lastWithdrawn is {Parent:null,unitCount:1} && old.Parent==home,"unplaced new item not retained");
+            Check(typeof(Hooks).GetField("_retryFilterRecovery",BindingFlags.Static|BindingFlags.NonPublic)!.GetValue(null)!=null,"unplaced item recovery missing");
+            ModHelper.Services["item_drawer:deposit"]=deposit; home.InsertLocked=false;slot.Accepts=item=>item==old;Time.unscaledTime=6;Frames();
+            Check(slot.childItem==old && stack.unitCount==5 && deposited==1,"retry failed to return both items");
+        });
+        Test("unavailable drawer API with no services never swaps stored stack", () => {
+            var (jug,old)=Jug(10);var (_,stack,home)=Drawer(5);ModHelper.Services.Clear();
+            Frames();old.Durability=0;Hooks.AfterFilter(old);Frames();
+            Check(jug.FilterSlot!.childItem==old && stack.unitCount==5 && GraphUtils.Swaps==0 && withdrawn==0,"unavailable API risked whole stack");
+        });
+        Test("a drawer in showcase remains protected", () => {
+            var (jug, old)=Jug(10);var (_,stack,home)=Drawer(5);
+            EmporiumEntry.Instance.showcaseElement.Put(home.ParentItem!);
+            Frames(); old.Durability=0; Hooks.AfterFilter(old); Frames();
+            Check(jug.FilterSlot!.childItem==old && stack.unitCount==5 && withdrawn==0,"showcase drawer consumed");
+        });
+        Test("drawer cloth follows cloth replacement path", () => {
+            var (jug,old)=ClothJug(10);var (_,stack,home)=Drawer(5,100,"kotton_fabric");
+            Frames(); old.Durability=0; Hooks.AfterFilter(old); Frames();
+            Check(jug.FilterSlot!.childItem is {identifier:"kotton_fabric",unitCount:1,Durability:100} && stack.unitCount==4 && old.Parent==home,"cloth drawer replacement failed");
         });
         Test("filter type priority precedes durability", () => {
             var (jug, old) = Jug(10); var (_, inner) = Box();
