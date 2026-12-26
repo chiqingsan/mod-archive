@@ -235,6 +235,10 @@ namespace Il2Cpp
     {
         public static int Swaps,Placements; public static Func<GameItem,GameItem,bool>? SwapFault;
         public static Func<GameItem,GameInventory,GridShape,bool>? PlaceFault;
+        public static bool CanAccept(GameInventory inventory,GameItem item)=>inventory.MayHaveValidInventorySlot(item)&&
+            inventory.childItems.Count<(inventory is GameSlotInventory?1:inventory.Width*inventory.Height);
+        public static int TryAcceptAll(GameInventory inventory,GameItem item){if(!CanAccept(inventory,item))return item.unitCount;inventory.Put(item);return 0;}
+        public static void EmporiumTryAdd(GameItem item)=>EmporiumEntry.Instance.invWindow.Put(item);
         public static void Detach(GameItem item)
         {
             if(item.Parent is GameSlotInventory slot&&slot.childItem==item)slot.childItem=null;
@@ -389,6 +393,11 @@ namespace Il2Cpp
     public static class TMPIconHover { public static readonly Dictionary<string, Func<string>> CustomLinks = new(); }
     public sealed class ModUIManager : UnityEngine.MonoBehaviour { public static ModUIManager? Instance; }
     public sealed class MainMenuUIController : UnityEngine.MonoBehaviour { public static MainMenuUIController? Instance; }
+    public static class ModHelper
+    {
+        public static readonly Dictionary<string,object> Services=new();
+        public static T? Lookup<T>(string modId,string key) where T:class=>Services.GetValueOrDefault(modId+":"+key) as T;
+    }
     public static class ModLoader { public static List<LoadedMod> Mods = new(); }
     public sealed class LoadedMod { public ModManifest Manifest = new(); public bool IsEnabled = true; }
 }
