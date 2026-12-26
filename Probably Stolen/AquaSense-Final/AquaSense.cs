@@ -410,6 +410,9 @@ internal static class Hooks
     private static PlayerStore? _storePointer;
     private static IEnumerator<object?>? _maintenance;
     private static Func<bool>? _retryFilterRecovery;
+    // Item Drawer (item_drawer) offers these through ModHelper; both stay null without it.
+    private static Func<GameItem, GameItem>? _drawerStored;
+    private static Func<GameItem, int, (GameItem item, bool stays)>? _drawerWithdraw;
     private static int _lastTooltipFrame = -1;
     private static RichTextBuilder? _lastTooltipBuilder;
     private static GameItem? _lastTooltipItem;
@@ -1412,6 +1415,8 @@ internal static class Hooks
 
     private static IEnumerable<object?> ProcessPendingFilters()
     {
+        _drawerStored = ModHelper.Lookup<Func<GameItem, GameItem>>("item_drawer", "stored");
+        _drawerWithdraw = ModHelper.Lookup<Func<GameItem, int, (GameItem item, bool stays)>>("item_drawer", "withdraw");
         var count = PendingFilters.Count;
         for (var n = 0; n < count; n++)
         {
@@ -1474,9 +1479,16 @@ internal static class Hooks
                     if (bestIndex < 0) break;
                     (bucket[i], bucket[bestIndex]) = (bucket[bestIndex], bucket[i]);
                     var candidate = bucket[i];
-                    if (ReplaceFilter(container, filter, candidate.Item, out var toast, out attempted))
+                    var drawer = DrawerHolding(candidate.Item);
+                    var drawerStays = false;
+                    string toast;
+                    if (drawer == null
+                            ? ReplaceFilter(container, filter, candidate.Item, out toast, out attempted)
+                            : ReplaceFromDrawer(container, filter, candidate.Item, drawer,
+                                out toast, out attempted, out drawerStays))
                     {
-                        bucket.RemoveAt(i);
+                        // What is left in a drawer can serve the next pitcher.
+                        if (!drawerStays) bucket.RemoveAt(i);
                         ShowToast(toast);
                         swapped = true;
                         break;
@@ -1596,15 +1608,19 @@ internal static class Hooks
             if (buffer == null || buffer.childItem != null)
                 return false;
 
+            // A drawer keeps its place: the old filter goes next to it instead of into it.
+            var drawer = DrawerHolding(replacement);
             if (!TryGetParentInventory(depletedFilter, out var target) ||
-                !TryGetParentInventory(replacement, out var source) ||
+                !TryGetParentInventory(drawer ?? replacement, out var source) ||
                 target == null || source == null || target == source)
                 return false;
 
             if (!CanMoveBothWays(target) || !CanMoveBothWays(source))
                 return false;
 
-            return CanPlaceAtRecordedPosition(depletedFilter, replacement, source) &&
+            return (drawer != null
+                       ? GraphUtils.CanAccept(source, depletedFilter)
+                       : CanPlaceAtRecordedPosition(depletedFilter, replacement, source)) &&
                    CanPlaceAtRecordedPosition(replacement, depletedFilter, target);
         }
         catch (Exception ex)
@@ -1694,6 +1710,58 @@ internal static class Hooks
             Core.Log?.Warning($"Cannot inspect cloth replacement {SafeIdentifier(item)}: {ex.Message}");
             return false;
         }
+    }
+
+    // The drawer whose stack this item is, or null. The stack is one item whose unitCount is
+    // the amount stored, so it must never be moved itself.
+    private static GameItem? DrawerHolding(GameItem item)
+    {
+        if (_drawerStored == null || _drawerWithdraw == null ||
+            !TryGetParentInventory(item, out var inventory))
+            return null;
+        var parent = inventory?.GetParentItem();
+        return parent != null && _drawerStored(parent) == item ? parent : null;
+    }
+
+    // The checks only read the stack. The old filter moves out first and the drawer is asked
+    // last, so whatever does not fit leaves the drawer untouched.
+    private static bool ReplaceFromDrawer(
+        GameItem container, GameItem depletedFilter, GameItem stored, GameItem drawer,
+        out string toastMessage, out bool attempted, out bool drawerStays)
+    {
+        toastMessage = string.Empty;
+        attempted = false;
+        drawerStays = true;
+        if (!CanUseShowcaseFilter(container, stored) ||
+            !CanSwapFilterPlacement(depletedFilter, stored) ||
+            !AreItemsStillOwned(container, stored))
+            return false;
+
+        GameItem? installed;
+        var upToDate = IsClothFilterItem(depletedFilter)
+            ? TryGetDepletedCloth(container, out installed)
+            : TryGetDepletedFilter(container, out installed);
+        if (!upToDate || installed! != depletedFilter ||
+            !TryGetParentInventory(depletedFilter, out var slot) ||
+            !TryGetParentInventory(drawer, out var home) ||
+            slot == null || home == null)
+            return false;
+
+        var depletedName = GetDisplayName(depletedFilter);
+        var replacementName = GetDisplayName(stored);
+        attempted = true;
+        if (GraphUtils.TryAcceptAll(home, depletedFilter) > 0)
+            return false;
+
+        (var one, drawerStays) = _drawerWithdraw!(drawer, 1);
+        if (one == null || GraphUtils.TryAcceptAll(slot, one) > 0)
+        {
+            if (one != null) GraphUtils.EmporiumTryAdd(one);
+            GraphUtils.TryAcceptAll(slot, depletedFilter);
+            return false;
+        }
+        BuildFilterToast(depletedName, replacementName, out toastMessage);
+        return true;
     }
 
     private static bool ReplaceFilter(

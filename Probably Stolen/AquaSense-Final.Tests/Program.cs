@@ -89,7 +89,7 @@ internal static class Program
     {
         Hooks.ResetMaintenance(); PlayerStore.Instance = new(); EmporiumEntry.Instance = new();
         new Core().Init(new ModManifest()); TooltipCompositionBars.HideAll(); Time.unscaledTime = 0; Time.frameCount = 0;
-        GraphUtils.Swaps = 0; GraphUtils.SwapFault = null; GraphUtils.PlaceFault = null; ItemMouseDragHandler.current = null;
+        GraphUtils.Swaps = 0; GraphUtils.SwapFault = null; GraphUtils.PlaceFault = null; ModHelper.Services.Clear(); ItemMouseDragHandler.current = null;
     }
     static GameItem Item(string id, GameInventory inv, int durability = 10)
     {
@@ -109,6 +109,24 @@ internal static class Program
     {
         var box = Item("storage_box", EmporiumEntry.Instance.invWindow);
         var inner = new GameGridInventory { ParentItem = box }; box.child = inner; box.children.Add(inner); return (box, inner);
+    }
+    // Stand-in for Item Drawer: one real item inside whose unitCount is the amount stored.
+    static int withdrawn;
+    static (GameItem drawer, GameItem stack, GameGridInventory home) Drawer(int units, int durability = 100)
+    {
+        withdrawn = 0;
+        var (_, home) = Box();
+        var drawer = Item("item_drawer", home);
+        var inner = new GameGridInventory { ParentItem = drawer }; drawer.child = inner; drawer.children.Add(inner);
+        var stack = Item("water_filter", inner, durability); stack.unitCount = units;
+        ModHelper.Services["item_drawer:stored"] = new Func<GameItem, GameItem>(x => x == drawer && stack.Parent == inner ? stack : null!);
+        ModHelper.Services["item_drawer:withdraw"] = new Func<GameItem, int, (GameItem item, bool stays)>((_, _) => {
+            withdrawn++;
+            if (stack.unitCount == 1) { GraphUtils.Detach(stack); return (stack, false); }
+            var one = Item("water_filter", inner, durability); GraphUtils.Detach(one);
+            stack.unitCount--; return (one, stack.unitCount > 1);
+        });
+        return (drawer, stack, home);
     }
     static (GameItem ras, GameSlotInventory slot) Ras()
     {
@@ -173,6 +191,29 @@ internal static class Program
             Frames(); old.Durability = 0; Hooks.AfterFilter(old); Frames();
             Check(jug.FilterSlot!.childItem == old && spare.Parent == EmporiumEntry.Instance.backInvWindow &&
                 GraphUtils.Swaps == 0, "displayed pitcher was not protected");
+        });
+        Test("one filter at a time comes out of an item drawer", () => {
+            var (jug, old) = Jug(10); var (second, old2) = Jug(10); var (_, stack, home) = Drawer(5);
+            Frames(); old.Durability = old2.Durability = 0; Hooks.AfterFilter(old); Hooks.AfterFilter(old2); Frames();
+            foreach (var x in new[] { jug, second })
+                Check(x.FilterSlot!.childItem is { Durability: 100, unitCount: 1 } filter && filter != stack, "pitcher did not get one filter");
+            Check(stack.unitCount == 3 && old.Parent == home && old2.Parent == home, "drawer count or old filter place is wrong");
+        });
+        Test("the last filter of a drawer is used", () => {
+            var (jug, old) = Jug(10); var (_, stack, home) = Drawer(1);
+            Frames(); old.Durability = 0; Hooks.AfterFilter(old); Frames();
+            Check(jug.FilterSlot!.childItem == stack && old.Parent == home, "last filter was not installed");
+        });
+        Test("a drawer without free space around it is left alone", () => {
+            var (jug, old) = Jug(10); var (_, stack, home) = Drawer(5); home.Width = home.Height = 1;
+            Frames(); old.Durability = 0; Hooks.AfterFilter(old); Frames();
+            Check(jug.FilterSlot!.childItem == old && stack.unitCount == 5 && withdrawn == 0, "drawer was touched");
+        });
+        Test("the old filter goes back when the drawer gives nothing", () => {
+            var (jug, old) = Jug(10); var (_, stack, home) = Drawer(5);
+            ModHelper.Services["item_drawer:withdraw"] = new Func<GameItem, int, (GameItem item, bool stays)>((_, _) => (null!, true));
+            Frames(); old.Durability = 0; Hooks.AfterFilter(old); Frames();
+            Check(jug.FilterSlot!.childItem == old && stack.unitCount == 5 && home.childItems.Count == 1, "pitcher was left without its filter");
         });
         Test("filter type priority precedes durability", () => {
             var (jug, old) = Jug(10); var (_, inner) = Box();
