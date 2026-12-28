@@ -4,7 +4,7 @@
   <Name>伪人数量保持</Name>
   <Author>chiqingsan</Author>
   <ModVersion>1.0.1</ModVersion>
-  <GameVersions><Version>0.46D</Version></GameVersions>
+  <GameVersions><Version>0.46D</Version><Version>1.0.2.2</Version></GameVersions>
   <Description>限制“改造体存在度”在 1～99 之间，避免改造体剧情过早结束。</Description>
   <Assemblies><Assembly>AugPresenceGuard.dll</Assembly></Assemblies>
   <Capabilities />
